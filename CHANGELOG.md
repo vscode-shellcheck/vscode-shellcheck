@@ -1,3 +1,10 @@
+## [0.48.5](https://github.com/vscode-shellcheck/vscode-shellcheck/compare/v0.48.4...v0.48.5) (2026-12-03)
+
+### Dependencies
+
+* **deps:** bump @azure/msal-node and @azure/identity ([#2072](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2072)) ([3da4f1e](https://github.com/vscode-shellcheck/vscode-shellcheck/commit/3da4f1e1671fa7cd26e14d15c7ee2edcbe83a57b))
+* **deps:** update dependency semver to ^7.8.6 ([#2064](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2064)) ([d61388c](https://github.com/vscode-shellcheck/vscode-shellcheck/commit/d61388c87dc64f93b0eda40216f78507229a16cb))
+
 ## [0.48.4](https://github.com/vscode-shellcheck/vscode-shellcheck/compare/v0.48.3...v0.48.4) (2026-10-25)
 
 ### Dependencies
