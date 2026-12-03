@@ -1,6 +1,6 @@
 import { defineConfig, type BindlBinaryTest } from "bindl";
 
-export const version = "0.11.0";
+export const version = "0.12.0";
 const releaseUrl = `https://github.com/koalaman/shellcheck/releases/download/v${version}/shellcheck-v${version}`;
 
 const unixTest: BindlBinaryTest = {
