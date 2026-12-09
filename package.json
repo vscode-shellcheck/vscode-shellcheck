@@ -448,7 +448,7 @@
     "@types/semver": "^7.8.0",
     "@types/vscode": "~1.101.0",
     "@vscode/l10n-dev": "^0.0.35",
-    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-cli": "^0.0.16",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/test-web": "^0.0.81",
     "bindl": "^7.1.6",
