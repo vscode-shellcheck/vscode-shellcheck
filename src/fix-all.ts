@@ -1,6 +1,30 @@
 import * as vscode from "vscode";
 import type { ParseResult } from "./parser.js";
 
+/**
+ * Returns whether two ranges conflict, so that applying both edits together
+ * would be ambiguous.
+ */
+function isConflicting(a: vscode.Range, b: vscode.Range): boolean {
+  const shared = a.intersection(b);
+  if (shared === undefined) {
+    return false;
+  }
+  if (!shared.isEmpty) {
+    return true;
+  }
+  // Touching ranges and an insertion at the edge of another range share only a
+  // point, which is not a conflict. Two insertions at the same point are, since
+  // one fix's quotes and another's braces must not both land there.
+  if (a.isEmpty && b.isEmpty) {
+    return true;
+  }
+  return [a, b].some(
+    (range) =>
+      range.start.isBefore(shared.start) && shared.start.isBefore(range.end),
+  );
+}
+
 function getFixAllCodeAction(
   results: readonly ParseResult[],
 ): vscode.CodeAction | undefined {
@@ -31,7 +55,7 @@ function getFixAllCodeAction(
           // URI to prevent wrong behavior from applying conflicting fixes
           const hasOverlap = edits.some((edit) =>
             existingEdits.some((existingEdit) =>
-              existingEdit.range.contains(edit.range),
+              isConflicting(existingEdit.range, edit.range),
             ),
           );
           if (!hasOverlap) {
