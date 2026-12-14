@@ -16,6 +16,11 @@ import {
   parseRcArgs,
 } from "./config-files.js";
 import { FixAllProvider } from "./fix-all.js";
+import {
+  isLintedDocument,
+  isOutOfNativeReach,
+  lintVerdict,
+} from "./lint-gate.js";
 import { createParser, ParseResult } from "./parser.js";
 import { RuntimeManager } from "./runtime/manager.js";
 import { nativeRuntime } from "./runtime/native.js";
@@ -70,30 +75,6 @@ function lintDelay(settings: ShellCheckSettings): number {
   return settings.runtime === "wasm" ? 750 : 250;
 }
 
-function isVirtualWorkspace(): boolean {
-  const folders = vscode.workspace.workspaceFolders;
-  return !!folders?.length && folders.every((f) => f.uri.scheme !== "file");
-}
-
-/**
- * The native program reads its files off the local disk, where no document of
- * a virtual workspace lives, and may not even exist on a machine that opens
- * one; only the wasm runtime reads through `workspace.fs`. Untitled documents
- * need no files and are still linted.
- */
-function isOutOfNativeReach(
-  textDocument: vscode.TextDocument,
-  settings: ShellCheckSettings,
-): boolean {
-  const { scheme } = textDocument.uri;
-  return (
-    settings.runtime === "native" &&
-    scheme !== "file" &&
-    scheme !== "untitled" &&
-    isVirtualWorkspace()
-  );
-}
-
 export type ToolStatus =
   | { ok: true; version: SemVer; ghcVersion?: string }
   | { ok: false; reason: "executableNotFound" | "executionFailed" };
@@ -123,7 +104,9 @@ export default class ShellCheckProvider
     providedCodeActionKinds: ShellCheckProvider.providedCodeActionKinds,
   };
 
-  private delayers: { [key: string]: ThrottledDelayer<void> };
+  private delayers: {
+    [key: string]: ThrottledDelayer<ParseResult[] | undefined>;
+  };
   private readonly settingsByUri: Map<string, ShellCheckSettings>;
   private readonly toolStatusByPath: Map<string, ToolStatus>;
   private readonly toolProbes: Map<string, Promise<void>>;
@@ -620,7 +603,7 @@ export default class ShellCheckProvider
       ...ShellCheckProvider.LANGUAGES,
       ...this.additionalDocumentFilters,
     ];
-    return !!vscode.languages.match(allowedDocumentSelector, textDocument);
+    return isLintedDocument(textDocument, allowedDocumentSelector);
   }
 
   private async collectDiagnostics(textDocument: vscode.TextDocument) {
@@ -730,38 +713,33 @@ export default class ShellCheckProvider
     textDocument: vscode.TextDocument,
     extraCondition: (settings: ShellCheckSettings) => boolean = (_) => true,
   ) {
+    // Checked before the settings are read, since reading them clears the
+    // document's results.
     if (!this.isAllowedTextDocument(textDocument)) {
       return;
     }
 
     const settings: ShellCheckSettings = await this.getSettings(textDocument);
-    if (
-      !extraCondition(settings) ||
-      isOutOfNativeReach(textDocument, settings) ||
-      !this.toolStatusByPath.get(toolStatusKey(settings))?.ok ||
-      settings.ignoreFileSchemes.has(textDocument.uri.scheme)
-    ) {
+    if (!extraCondition(settings)) {
       return;
     }
 
-    if (!settings.enabled) {
+    const verdict = lintVerdict(textDocument, settings, {
+      folderPath: getWorkspaceFolderPath(textDocument.uri, false),
+      toolOk: this.toolStatusByPath.get(toolStatusKey(settings))?.ok === true,
+    });
+    if (verdict === "disabled") {
       this.setResultCollections(textDocument.uri);
       return;
     }
-
-    if (
-      settings.fileMatcher.excludes(
-        textDocument.fileName,
-        getWorkspaceFolderPath(textDocument.uri, false),
-      )
-    ) {
+    if (verdict !== "lint") {
       return;
     }
 
     const key = textDocument.uri.toString();
     let delayer = this.delayers[key];
     if (!delayer) {
-      delayer = new ThrottledDelayer<void>(
+      delayer = new ThrottledDelayer<ParseResult[] | undefined>(
         settings.trigger === RunTrigger.onType ? 250 : 0,
       );
       this.delayers[key] = delayer;
@@ -775,10 +753,11 @@ export default class ShellCheckProvider
     );
   }
 
+  /** Returns the results, or undefined when the run does not finish. */
   private async runLint(
     textDocument: vscode.TextDocument,
     settings: ShellCheckSettings,
-  ): Promise<void> {
+  ): Promise<ParseResult[] | undefined> {
     const statusKey = toolStatusKey(settings);
     const toolStatus = this.toolStatusByPath.get(statusKey);
     if (!toolStatus) {
@@ -883,6 +862,7 @@ export default class ShellCheckProvider
       return;
     }
     this.setResultCollections(textDocument.uri, { version, results: result });
+    return result ?? [];
   }
 
   /** Only on the native runtime: the wasm runtime resolves `--rcfile` inside
