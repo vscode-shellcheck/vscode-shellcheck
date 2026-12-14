@@ -1,0 +1,5 @@
+{
+  "shellcheck.ignorePatterns": {
+    "ignored/**": true
+  }
+}

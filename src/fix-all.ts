@@ -1,11 +1,11 @@
 import * as vscode from "vscode";
 import type { ParseResult } from "./parser.js";
 
-/** The merged fix-all action, and how many results' fixes it kept. */
+/** The merged fix-all action, and the fixes it kept. */
 export interface FixAll {
   codeAction: vscode.CodeAction;
-  /** Results whose fix was kept; one dropped for overlapping another is not counted. */
-  kept: number;
+  /** The edits of each kept fix; one dropped for overlapping another is left out. */
+  kept: vscode.TextEdit[][];
 }
 
 /**
@@ -40,7 +40,7 @@ export function mergeFixAll(
     codeAction ? [codeAction] : [],
   );
 
-  let kept = 0;
+  const kept: vscode.TextEdit[][] = [];
   if (codeActions.length > 0) {
     const fixAll = new vscode.CodeAction(
       `ShellCheck: ${vscode.l10n.t("Fix all auto-fixable issues")}`,
@@ -48,7 +48,6 @@ export function mergeFixAll(
     );
 
     for (const action of codeActions) {
-      let keptThisAction = false;
       if (action.diagnostics) {
         if (!fixAll.diagnostics) {
           fixAll.diagnostics = [];
@@ -70,12 +69,9 @@ export function mergeFixAll(
           );
           if (!hasOverlap) {
             fixAll.edit.set(uri, edits);
-            keptThisAction = true;
+            kept.push(edits);
           }
         }
-      }
-      if (keptThisAction) {
-        kept++;
       }
     }
     return { codeAction: fixAll, kept };

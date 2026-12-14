@@ -26,6 +26,7 @@ The ShellCheck icon on the right of the status bar opens a menu to lint the curr
 | _ShellCheck: Lint Current Document_                    | Lints the active script now.                                              |
 | _ShellCheck: Show Menu_                                | Opens the status bar menu.                                                |
 | _ShellCheck: Collect Diagnostics For Current Document_ | Opens a troubleshooting report for the active script.                     |
+| _ShellCheck: Fix all auto-fixable issues in workspace_ | Fixes every shell script in the workspace, after a confirmation.          |
 | _ShellCheck: Use the Experimental WebAssembly Runtime_ | Switches to the [WebAssembly runtime](#experimental-webassembly-runtime). |
 
 To apply every automatic fix on save:
@@ -39,6 +40,8 @@ To apply every automatic fix on save:
 ```
 
 To do it on demand instead, run _Fix All_ from the Command Palette.
+
+To fix every shell script in the workspace, run _ShellCheck: Fix all auto-fixable issues in workspace_. It asks first, and _Preview…_ shows the changes before they are made. The files stay unsaved, and one undo reverts the run.
 
 ## Installation
 
