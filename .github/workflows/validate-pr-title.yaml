@@ -1,7 +1,9 @@
 name: validate-pr-title
 
 on:
-  pull_request_target:
+  # Not pull_request_target: GitHub blocks it on public repositories by
+  # default, and reading the title needs no write token.
+  pull_request:
     types:
       - opened
       - edited
