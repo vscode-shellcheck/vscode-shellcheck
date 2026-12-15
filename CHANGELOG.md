@@ -1,3 +1,13 @@
+## [0.48.6](https://github.com/vscode-shellcheck/vscode-shellcheck/compare/v0.48.5...v0.48.6) (2026-12-15)
+
+### Bug Fixes
+
+* skip partly overlapping fixes in fix all ([#2091](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2091)) ([95258b3](https://github.com/vscode-shellcheck/vscode-shellcheck/commit/95258b314368b1e73ef8498e7493f68d697a8d83)), closes [#2090](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2090)
+
+### Dependencies
+
+* **deps:** update dependency @vscode-shellcheck/shellcheck-wasm to v0.4.0 ([#2083](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2083)) ([5d36061](https://github.com/vscode-shellcheck/vscode-shellcheck/commit/5d3606106bed9ad87ccfc8bdf6cb122b16b8855f))
+
 ## [0.48.5](https://github.com/vscode-shellcheck/vscode-shellcheck/compare/v0.48.4...v0.48.5) (2026-12-03)
 
 ### Dependencies
