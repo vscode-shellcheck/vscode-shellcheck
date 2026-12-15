@@ -1,6 +1,13 @@
 import * as vscode from "vscode";
 import type { ParseResult } from "./parser.js";
 
+/** The merged fix-all action, and how many results' fixes it kept. */
+export interface FixAll {
+  codeAction: vscode.CodeAction;
+  /** Results whose fix was kept; one dropped for overlapping another is not counted. */
+  kept: number;
+}
+
 /**
  * Returns whether two ranges conflict, so that applying both edits together
  * would be ambiguous.
@@ -25,13 +32,15 @@ function isConflicting(a: vscode.Range, b: vscode.Range): boolean {
   );
 }
 
-function getFixAllCodeAction(
+/** Merges the results' fixes into one fix-all action, reporting what it kept. */
+export function mergeFixAll(
   results: readonly ParseResult[],
-): vscode.CodeAction | undefined {
+): FixAll | undefined {
   const codeActions = results.flatMap(({ codeAction }) =>
     codeAction ? [codeAction] : [],
   );
 
+  let kept = 0;
   if (codeActions.length > 0) {
     const fixAll = new vscode.CodeAction(
       `ShellCheck: ${vscode.l10n.t("Fix all auto-fixable issues")}`,
@@ -39,6 +48,7 @@ function getFixAllCodeAction(
     );
 
     for (const action of codeActions) {
+      let keptThisAction = false;
       if (action.diagnostics) {
         if (!fixAll.diagnostics) {
           fixAll.diagnostics = [];
@@ -60,11 +70,15 @@ function getFixAllCodeAction(
           );
           if (!hasOverlap) {
             fixAll.edit.set(uri, edits);
+            keptThisAction = true;
           }
         }
       }
+      if (keptThisAction) {
+        kept++;
+      }
     }
-    return fixAll;
+    return { codeAction: fixAll, kept };
   }
 
   return undefined;
@@ -102,7 +116,9 @@ export class FixAllProvider implements vscode.CodeActionProvider {
       return [];
     }
 
-    const fixAllAction = getFixAllCodeAction(this.resultsFor(document) ?? []);
+    const fixAllAction = mergeFixAll(
+      this.resultsFor(document) ?? [],
+    )?.codeAction;
     if (!fixAllAction) {
       return [];
     }
