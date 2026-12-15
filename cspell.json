@@ -2,6 +2,7 @@
   "version": "0.2",
   "language": "en",
   "ignorePaths": [
+    "CHANGELOG.md",
     "node_modules/**",
     "binaries/**",
     "docs/plans/**",
