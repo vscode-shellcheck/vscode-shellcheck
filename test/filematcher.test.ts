@@ -42,6 +42,19 @@ suite("FileMatcher", () => {
     assert.strictEqual(matcher.excludes("/ws/.bashrc", "/ws"), false);
   });
 
+  // Regression: #2090. VS Code gives `d:` for a file and the folder has `D:`.
+  test("a folder-relative pattern matches when only the drive letter's case differs", () => {
+    const matcher = new FileMatcher();
+    matcher.configure({ "ignored/**": true });
+
+    const excluded = matcher.excludes(
+      "d:\\proj\\ignored\\script.sh",
+      "D:\\proj",
+    );
+
+    assert.strictEqual(excluded, true);
+  });
+
   test("backslash paths match the same patterns as forward-slash paths", () => {
     const matcher = new FileMatcher();
     matcher.configure({ "**/*.zsh": true, "**/folder/**/*.sh": true });
