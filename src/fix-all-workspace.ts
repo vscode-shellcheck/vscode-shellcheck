@@ -338,7 +338,6 @@ async function shellScriptUris(): Promise<vscode.Uri[]> {
   const open = vscode.workspace.textDocuments
     .filter(
       (document) =>
-        document.uri.scheme === "file" &&
         vscode.workspace.getWorkspaceFolder(document.uri) !== undefined,
     )
     .map((document) => document.uri);

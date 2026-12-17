@@ -453,6 +453,38 @@ suite("Fix all in workspace run", () => {
     ]);
   });
 
+  // Regression: #2090 review. Only open documents on disk were covered, which
+  // left out those of a virtual workspace.
+  test("a run covers an open document of a workspace folder that is not on disk", async () => {
+    const { uri } = await openDocument(SCRIPT, "shellscript");
+    const linted: string[] = [];
+    const { getWorkspaceFolder } = vscode.workspace;
+    // This suite has no folder open, so the document's folder is made up.
+    Object.assign(vscode.workspace, {
+      getWorkspaceFolder: (candidate: vscode.Uri) =>
+        candidate.toString() === uri.toString()
+          ? { uri: vscode.Uri.joinPath(uri, ".."), name: "virtual", index: 0 }
+          : undefined,
+    });
+
+    try {
+      await fixAllInWorkspace(
+        {
+          lintFile: async (candidate) => {
+            linted.push(candidate.toString());
+            return { kind: "skipped" };
+          },
+          clearFile: () => undefined,
+        },
+        { notify: async () => undefined },
+      );
+    } finally {
+      Object.assign(vscode.workspace, { getWorkspaceFolder });
+    }
+
+    assert.deepStrictEqual(linted, [uri.toString()]);
+  });
+
   test("a run clears a file no editor shows and keeps one that is shown", async () => {
     const shown = await openDocument(SCRIPT, "shellscript");
     const notShown = await vscode.workspace.openTextDocument({
