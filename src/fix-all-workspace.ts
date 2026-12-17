@@ -44,6 +44,11 @@ interface FileFix {
   fixes: vscode.TextEdit[][];
 }
 
+interface ReopenedFile extends FileFix {
+  /** Missing when the file could not be opened again. */
+  document?: vscode.TextDocument;
+}
+
 /** What the edit holds, or before it is built, what it would hold. */
 interface EditCounts {
   fixedIssues: number;
@@ -160,8 +165,10 @@ export async function fixAllInWorkspace(
   }
 
   const needsConfirmation = choice === "preview";
-  // Built only now, as files can change during the run and the dialog.
-  const { edit, counts } = await buildEdit(files, needsConfirmation);
+  // Files can change during the run, the dialog and the reopening. From the
+  // text check in `buildEdit` to `applyEdit`, nothing may be awaited.
+  const reopened = await reopenFiles(files);
+  const { edit, counts } = buildEdit(reopened, needsConfirmation);
   // The dialog counted every fix found; the report counts those in the edit.
   const finalTotals = { ...totals, ...counts };
   if (counts.fixedFiles === 0) {
@@ -221,19 +228,20 @@ function planFixes(lints: readonly LintedFile[]): {
  * One edit for the whole run, over the files that still hold the text their
  * fixes were made for, with the counts of what it holds and leaves out.
  */
-async function buildEdit(
-  files: readonly FileFix[],
+function buildEdit(
+  files: readonly ReopenedFile[],
   needsConfirmation: boolean,
-): Promise<{ edit: vscode.WorkspaceEdit; counts: EditCounts }> {
+): { edit: vscode.WorkspaceEdit; counts: EditCounts } {
   const metadata: vscode.WorkspaceEditEntryMetadata = {
     needsConfirmation,
     label: vscode.l10n.t("Fix all auto-fixable issues"),
   };
   const edit = new vscode.WorkspaceEdit();
   const counts: EditCounts = { fixedIssues: 0, fixedFiles: 0, changed: 0 };
-  for (const { uri, text, fixes } of files) {
-    const document = await openIfUnchanged(uri, text);
-    if (!document) {
+  for (const { uri, text, fixes, document } of files) {
+    // The text is compared, not the version: VS Code closes documents no editor
+    // shows while a long run goes on, and a reopened one counts from 1 again.
+    if (!document || document.isClosed || document.getText() !== text) {
       counts.changed++;
       continue;
     }
@@ -253,23 +261,20 @@ async function buildEdit(
   return { edit, counts };
 }
 
-/**
- * Opens the file if its text is still the text that was linted. The text is
- * compared, not the version: VS Code closes documents no editor shows while a
- * long run goes on, and a reopened document counts its versions from 1 again.
- */
-async function openIfUnchanged(
-  uri: vscode.Uri,
-  text: string,
-): Promise<vscode.TextDocument | undefined> {
-  try {
-    const document = await vscode.workspace.openTextDocument(uri);
-    return document.getText() === text ? document : undefined;
-  } catch (error) {
-    // Deleted since it was linted, for example.
-    logging.warn("Unable to reopen %s: %O", uri.toString(), error);
-    return undefined;
+/** Opens every file again, as VS Code may have closed some since their lint. */
+async function reopenFiles(files: readonly FileFix[]): Promise<ReopenedFile[]> {
+  const reopened: ReopenedFile[] = [];
+  for (const file of files) {
+    try {
+      const document = await vscode.workspace.openTextDocument(file.uri);
+      reopened.push({ ...file, document });
+    } catch (error) {
+      // Deleted since it was linted, for example.
+      logging.warn("Unable to reopen %s: %O", file.uri.toString(), error);
+      reopened.push(file);
+    }
   }
+  return reopened;
 }
 
 /**

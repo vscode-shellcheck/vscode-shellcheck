@@ -255,6 +255,57 @@ suite("Fix all in workspace run", () => {
     ]);
   });
 
+  // Regression: #2090 review. The first file was checked before the later one
+  // was reopened, so a change in between went unnoticed.
+  test("a run leaves out a file edited while a later file is being reopened", async () => {
+    const first = await openDocument(SCRIPT, "shellscript");
+    const later = vscode.Uri.parse("fix-all-reopen:/later.sh");
+    const editedFiles: string[] = [];
+    const messages: string[] = [];
+    // VS Code asks for the content when the run reopens the file.
+    const provider = vscode.workspace.registerTextDocumentContentProvider(
+      later.scheme,
+      {
+        provideTextDocumentContent: async () => {
+          await insertCommentLine(first.uri);
+          return SCRIPT;
+        },
+      },
+    );
+
+    try {
+      await fixAllInWorkspace(
+        {
+          lintFile: async (uri) => ({
+            kind: "linted",
+            text: SCRIPT,
+            results: [quotingResult(uri, UNQUOTED)],
+          }),
+          clearFile: () => undefined,
+        },
+        {
+          findShellScripts: async () => [first.uri, later],
+          confirm: async () => "apply",
+          applyEdit: async (edit) => {
+            editedFiles.push(...edit.entries().map(([uri]) => uri.toString()));
+            return true;
+          },
+          notify: async (message) => {
+            messages.push(message);
+            return undefined;
+          },
+        },
+      );
+    } finally {
+      provider.dispose();
+    }
+
+    assert.deepStrictEqual(editedFiles, [later.toString()]);
+    assert.deepStrictEqual(messages, [
+      "Fixed 1 issue in 1 file. Left out 1 file that changed after linting.",
+    ]);
+  });
+
   test("a run whose only fixable file is gone applies nothing and says so", async () => {
     const applied: boolean[] = [];
     const messages: string[] = [];
