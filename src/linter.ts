@@ -102,6 +102,14 @@ interface LintRun {
   exitCode: number | null;
 }
 
+/** What happened to a document while the workspace run was linting it. */
+interface HeldLint {
+  /** The run has the document open, so a request from now on is for a change. */
+  opened: boolean;
+  /** The document of the last lint requested since then. */
+  requested?: vscode.TextDocument;
+}
+
 export type ToolStatus =
   | { ok: true; version: SemVer; ghcVersion?: string }
   | { ok: false; reason: "executableNotFound" | "executionFailed" };
@@ -137,9 +145,9 @@ export default class ShellCheckProvider
   private readonly settingsByUri: Map<string, ShellCheckSettings>;
   private readonly toolStatusByPath: Map<string, ToolStatus>;
   private readonly toolProbes: Map<string, Promise<void>>;
-  /** Documents the workspace run is linting. Their open-event lint is held
-   * back, since it would supersede the run's own lint of the same document. */
-  private readonly lintHeldForFix: Set<string>;
+  /** Documents the workspace run is linting. Other lints of them are held
+   * back, since they would supersede the run's own lint of the same document. */
+  private readonly lintHeldForFix: Map<string, HeldLint>;
   /** Files the run cleared. They are not linted again until an editor shows them. */
   private readonly clearedFiles: Set<string>;
   private readonly diagnosticCollection: vscode.DiagnosticCollection;
@@ -166,7 +174,7 @@ export default class ShellCheckProvider
     this.settingsByUri = new Map();
     this.toolStatusByPath = new Map();
     this.toolProbes = new Map();
-    this.lintHeldForFix = new Set();
+    this.lintHeldForFix = new Map();
     this.clearedFiles = new Set();
     this.diagnosticCollection =
       vscode.languages.createDiagnosticCollection("shellcheck");
@@ -284,14 +292,17 @@ export default class ShellCheckProvider
     editors: readonly vscode.TextEditor[],
   ) {
     for (const { document } of editors) {
-      if (!this.clearedFiles.has(document.uri.toString())) {
-        continue;
+      if (this.clearedFiles.has(document.uri.toString())) {
+        await this.lintAgain(document);
       }
-      try {
-        await this.triggerLint(document);
-      } catch (error) {
-        logging.error(`onDidChangeVisibleTextEditors: ${error}`);
-      }
+    }
+  }
+
+  private async lintAgain(textDocument: vscode.TextDocument) {
+    try {
+      await this.triggerLint(textDocument);
+    } catch (error) {
+      logging.error(`lintAgain: ${error}`);
     }
   }
 
@@ -683,7 +694,8 @@ export default class ShellCheckProvider
 
   /**
    * Lints one file of the workspace for the fix-all run, open or not, and
-   * reports what came of it. Its open-event lint is held back meanwhile.
+   * reports what came of it. Other lints of it are held back meanwhile, and
+   * one asked for by a change runs afterwards.
    */
   public async lintForFix(uri: vscode.Uri): Promise<FileLint> {
     const key = uri.toString();
@@ -696,9 +708,11 @@ export default class ShellCheckProvider
       return { kind: "skipped" };
     }
 
-    this.lintHeldForFix.add(key);
+    const held: HeldLint = { opened: false };
+    this.lintHeldForFix.set(key, held);
     try {
       const textDocument = await vscode.workspace.openTextDocument(uri);
+      held.opened = true;
       // Checked before the settings are read, since reading them clears the
       // document's results.
       if (!this.isAllowedTextDocument(textDocument)) {
@@ -746,6 +760,20 @@ export default class ShellCheckProvider
       return { kind: "failed", reason: "unreadable" };
     } finally {
       this.lintHeldForFix.delete(key);
+      this.lintIfRequested(held);
+    }
+  }
+
+  /** Makes up for a lint that was held back, so no diagnostics stay stale. */
+  private lintIfRequested({ requested }: HeldLint): void {
+    if (!requested || requested.isClosed) {
+      return;
+    }
+    if (isShownInEditor(requested.uri)) {
+      this.lintAgain(requested);
+    } else {
+      // The run clears it anyway, maybe before this lint would finish.
+      this.clearFile(requested.uri);
     }
   }
 
@@ -872,11 +900,16 @@ export default class ShellCheckProvider
   ) {
     // Checked before the settings are read, since reading them clears the
     // document's results.
+    if (!this.isAllowedTextDocument(textDocument)) {
+      return;
+    }
     const key = textDocument.uri.toString();
-    if (
-      !this.isAllowedTextDocument(textDocument) ||
-      this.lintHeldForFix.has(key)
-    ) {
+    const held = this.lintHeldForFix.get(key);
+    if (held) {
+      // The run lints the text it opens, so the open event asks for nothing.
+      if (held.opened) {
+        held.requested = textDocument;
+      }
       return;
     }
     if (this.clearedFiles.has(key)) {

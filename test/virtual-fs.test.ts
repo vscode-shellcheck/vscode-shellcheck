@@ -3,6 +3,7 @@ import * as vscode from "vscode";
 import {
   closeAllEditors,
   lintActiveDocument,
+  waitForDiagnostics,
   resetRuntime,
   setRuntime,
 } from "./helpers.js";
@@ -12,6 +13,8 @@ const SCHEME = "shellcheck-test";
 /** Just enough of a file system to open documents from, recording reads. */
 class MemoryFileSystem implements vscode.FileSystemProvider {
   public readonly reads: string[] = [];
+  /** Runs before a read answers, so a test can act while a lint waits for it. */
+  public beforeRead: (path: string) => Promise<void> = async () => undefined;
   private readonly files = new Map<string, Uint8Array>();
   private readonly directories = new Set<string>(["/"]);
   private readonly changes = new vscode.EventEmitter<
@@ -62,8 +65,9 @@ class MemoryFileSystem implements vscode.FileSystemProvider {
     ];
   }
 
-  public readFile(uri: vscode.Uri): Uint8Array {
+  public async readFile(uri: vscode.Uri): Promise<Uint8Array> {
     this.reads.push(uri.path);
+    await this.beforeRead(uri.path);
     const file = this.files.get(uri.path);
     if (!file) {
       throw vscode.FileSystemError.FileNotFound(uri);
@@ -113,6 +117,22 @@ async function lintDocument(path: string): Promise<[string, number][]> {
   ]);
 }
 
+/** Runs the workspace fix-all command over one file, with its notifications answered. */
+async function fixAllOver(uri: vscode.Uri): Promise<void> {
+  const { findFiles } = vscode.workspace;
+  const { showInformationMessage } = vscode.window;
+  Object.assign(vscode.workspace, { findFiles: async () => [uri] });
+  Object.assign(vscode.window, {
+    showInformationMessage: async () => undefined,
+  });
+  try {
+    await vscode.commands.executeCommand("shellcheck.fixAllInWorkspace");
+  } finally {
+    Object.assign(vscode.workspace, { findFiles });
+    Object.assign(vscode.window, { showInformationMessage });
+  }
+}
+
 suite("WebAssembly runtime on a virtual file system", function () {
   // A wasm cold start on top of the lint itself.
   this.timeout(30000);
@@ -159,5 +179,36 @@ suite("WebAssembly runtime on a virtual file system", function () {
       ["SC2154", 4],
       ["SC2086", 4],
     ]);
+  });
+
+  // Regression: #2090 review. The workspace fix-all held back every lint of the
+  // document it was linting, so an edit made meanwhile was never linted.
+  test("an edit while the workspace fix-all lints the document is linted afterwards", async () => {
+    memory.add("/held/.shellcheckrc", "external-sources=true\n");
+    memory.add("/held/script.sh", "#!/bin/bash\nunused=1\n");
+    assert.deepStrictEqual(await lintDocument("/held/script.sh"), [
+      ["SC2034", 1],
+    ]);
+    const { document } = vscode.window.activeTextEditor!;
+    // The rc is read once the run has handed the old text to ShellCheck.
+    memory.beforeRead = async (path) => {
+      if (path === "/held/.shellcheckrc") {
+        memory.beforeRead = async () => undefined;
+        const edit = new vscode.WorkspaceEdit();
+        edit.insert(
+          document.uri,
+          new vscode.Position(2, 0),
+          'echo "$missing"\n',
+        );
+        assert.ok(await vscode.workspace.applyEdit(edit));
+      }
+    };
+    const lintedAgain = waitForDiagnostics(document, 15000, (diagnostics) =>
+      diagnostics.some(({ range }) => range.start.line === 2),
+    );
+
+    await fixAllOver(document.uri);
+
+    await lintedAgain;
   });
 });
