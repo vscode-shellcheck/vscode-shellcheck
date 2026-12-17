@@ -15,11 +15,7 @@ import {
   isAffected,
   parseRcArgs,
 } from "./config-files.js";
-import {
-  FailureReason,
-  fixAllInWorkspace,
-  FileLint,
-} from "./fix-all-workspace.js";
+import { FixAllController } from "./fix-all-controller.js";
 import { FixAllProvider } from "./fix-all.js";
 import {
   isLintedDocument,
@@ -47,8 +43,6 @@ import {
   ShellCheckSettings,
 } from "./settings.js";
 import { ThrottledDelayer } from "./utils/async.js";
-import { isShownInEditor } from "./utils/editors.js";
-import { FileMatcher, FileSettings } from "./utils/filematcher.js";
 import { getWikiUrlForRule } from "./utils/link.js";
 import * as logging from "./utils/logging/index.js";
 import { getWorkspaceFolderPath } from "./utils/path.js";
@@ -84,30 +78,11 @@ function lintDelay(settings: ShellCheckSettings): number {
   return settings.runtime === "wasm" ? 750 : 250;
 }
 
-/** Whether `shellcheck.ignorePatterns` skips a file, read without opening it. */
-function isIgnoredByPatterns(uri: vscode.Uri): boolean {
-  const matcher = new FileMatcher();
-  matcher.configure(
-    vscode.workspace
-      .getConfiguration("shellcheck", uri)
-      .get<FileSettings>(ShellCheckSettings.keys.ignorePatterns, {}),
-  );
-  return matcher.excludes(uri.fsPath, getWorkspaceFolderPath(uri, false));
-}
-
 /** A finished run: the text it linted, what it found and how it exited. */
-interface LintRun {
+export interface LintRun {
   text: string;
   results: ParseResult[];
   exitCode: number | null;
-}
-
-/** What happened to a document while the workspace run was linting it. */
-interface HeldLint {
-  /** The run has the document open, so a request from now on is for a change. */
-  opened: boolean;
-  /** The document of the last lint requested since then. */
-  requested?: vscode.TextDocument;
 }
 
 export type ToolStatus =
@@ -123,6 +98,13 @@ function toolStatusByError(error: any): ToolStatus {
   }
 
   return { ok: false, reason: "executionFailed" };
+}
+
+/** Whether a document gets linted, and what that was decided from. */
+export interface LintJudgement {
+  settings: ShellCheckSettings;
+  verdict: LintVerdict;
+  toolStatus?: ToolStatus;
 }
 
 export default class ShellCheckProvider
@@ -145,11 +127,7 @@ export default class ShellCheckProvider
   private readonly settingsByUri: Map<string, ShellCheckSettings>;
   private readonly toolStatusByPath: Map<string, ToolStatus>;
   private readonly toolProbes: Map<string, Promise<void>>;
-  /** Documents the workspace run is linting. Other lints of them are held
-   * back, since they would supersede the run's own lint of the same document. */
-  private readonly lintHeldForFix: Map<string, HeldLint>;
-  /** Files the run cleared. They are not linted again until an editor shows them. */
-  private readonly clearedFiles: Set<string>;
+  private readonly fixAll: FixAllController;
   private readonly diagnosticCollection: vscode.DiagnosticCollection;
   private readonly codeActionCollection: Map<
     string,
@@ -174,8 +152,13 @@ export default class ShellCheckProvider
     this.settingsByUri = new Map();
     this.toolStatusByPath = new Map();
     this.toolProbes = new Map();
-    this.lintHeldForFix = new Map();
-    this.clearedFiles = new Set();
+    this.fixAll = new FixAllController({
+      judge: (document) => this.judge(document),
+      runLint: (document, settings) => this.runLint(document, settings),
+      triggerLint: (document) => this.triggerLint(document),
+      clearResults: (uri) => this.setResultCollections(uri),
+    });
+    context.subscriptions.push(this.fixAll);
     this.diagnosticCollection =
       vscode.languages.createDiagnosticCollection("shellcheck");
     this.codeActionCollection = new Map();
@@ -238,12 +221,7 @@ export default class ShellCheckProvider
       ),
       vscode.commands.registerCommand(
         CommandIds.fixAllInWorkspace,
-        async () => {
-          return await fixAllInWorkspace({
-            lintFile: (uri) => this.lintForFix(uri),
-            clearFile: (uri) => this.clearFile(uri),
-          });
-        },
+        async () => await this.fixAll.run(),
       ),
     );
 
@@ -255,11 +233,6 @@ export default class ShellCheckProvider
     );
     vscode.workspace.onDidOpenTextDocument(
       this.onDidOpenTextDocument,
-      this,
-      context.subscriptions,
-    );
-    vscode.window.onDidChangeVisibleTextEditors(
-      this.onDidChangeVisibleTextEditors,
       this,
       context.subscriptions,
     );
@@ -285,25 +258,6 @@ export default class ShellCheckProvider
 
     // Shellcheck all open shell documents
     this.triggerLintForEntireWorkspace();
-  }
-
-  /** A file the run cleared gets its lint back once an editor shows it again. */
-  private async onDidChangeVisibleTextEditors(
-    editors: readonly vscode.TextEditor[],
-  ) {
-    for (const { document } of editors) {
-      if (this.clearedFiles.has(document.uri.toString())) {
-        await this.lintAgain(document);
-      }
-    }
-  }
-
-  private async lintAgain(textDocument: vscode.TextDocument) {
-    try {
-      await this.triggerLint(textDocument);
-    } catch (error) {
-      logging.error(`lintAgain: ${error}`);
-    }
   }
 
   private onDidCloseTextDocument(textDocument: vscode.TextDocument) {
@@ -692,103 +646,24 @@ export default class ShellCheckProvider
     });
   }
 
-  /**
-   * Lints one file of the workspace for the fix-all run, open or not, and
-   * reports what came of it. Other lints of it are held back meanwhile, and
-   * one asked for by a change runs afterwards.
-   */
-  public async lintForFix(uri: vscode.Uri): Promise<FileLint> {
-    const key = uri.toString();
-    // An open document is already read, so only a closed one is judged before
-    // it is opened. Otherwise an ignored file is read just to be skipped.
-    const isOpen = vscode.workspace.textDocuments.some(
-      (document) => document.uri.toString() === key,
-    );
-    if (!isOpen && isIgnoredByPatterns(uri)) {
-      return { kind: "skipped" };
+  private async judge(
+    textDocument: vscode.TextDocument,
+  ): Promise<LintJudgement | undefined> {
+    // Checked before the settings are read, since reading them clears the
+    // document's results.
+    if (!this.isAllowedTextDocument(textDocument)) {
+      return undefined;
     }
-
-    const held: HeldLint = { opened: false };
-    this.lintHeldForFix.set(key, held);
-    try {
-      const textDocument = await vscode.workspace.openTextDocument(uri);
-      held.opened = true;
-      // Checked before the settings are read, since reading them clears the
-      // document's results.
-      if (!this.isAllowedTextDocument(textDocument)) {
-        return { kind: "notShell" };
-      }
-      const settings = await this.getSettings(textDocument);
-      // Checked before the gate, since a disabled document's tool is never
-      // probed and the gate would call that a failed tool.
-      if (!settings.enabled) {
-        return { kind: "skipped" };
-      }
-      // Another lint may have read these settings and still be probing the
-      // tool. Until that ends, the gate would call it a failed tool.
-      await this.toolProbes.get(toolStatusKey(settings));
-      switch (this.lintGate(textDocument, settings)) {
-        case "lint":
-          break;
-        case "outOfReach":
-          return { kind: "failed", reason: "outOfReach" };
-        case "toolFailed":
-          return { kind: "failed", reason: this.toolFailureReason(settings) };
-        case "ignoredScheme":
-        case "disabled":
-        case "ignored":
-          return { kind: "skipped" };
-      }
-      if (!settings.enableQuickFix) {
-        return { kind: "quickFixOff" };
-      }
-
-      // A lint that timed out, failed or was superseded is a failure, not a
-      // clean file.
-      const run = await this.runLint(textDocument, settings);
-      if (!run) {
-        return { kind: "failed", reason: "lintUnfinished" };
-      }
-      // 0 is a clean file and 1 is findings; anything else is an error, which
-      // the runner has logged.
-      if (run.exitCode !== 0 && run.exitCode !== 1) {
-        return { kind: "failed", reason: "toolError" };
-      }
-      return { kind: "linted", text: run.text, results: run.results };
-    } catch (error) {
-      logging.error("Unable to fix %s: %O", key, error);
-      return { kind: "failed", reason: "unreadable" };
-    } finally {
-      this.lintHeldForFix.delete(key);
-      this.lintIfRequested(held);
-    }
-  }
-
-  /** Makes up for a lint that was held back, so no diagnostics stay stale. */
-  private lintIfRequested({ requested }: HeldLint): void {
-    if (!requested || requested.isClosed) {
-      return;
-    }
-    if (isShownInEditor(requested.uri)) {
-      this.lintAgain(requested);
-    } else {
-      // The run clears it anyway, maybe before this lint would finish.
-      this.clearFile(requested.uri);
-    }
-  }
-
-  /** Drops a file's diagnostics, and keeps it from being re-linted until an editor shows it. */
-  public clearFile(uri: vscode.Uri): void {
-    this.setResultCollections(uri);
-    this.clearedFiles.add(uri.toString());
-  }
-
-  private toolFailureReason(settings: ShellCheckSettings): FailureReason {
-    const status = this.toolStatusByPath.get(toolStatusKey(settings));
-    if (status?.ok === false && status.reason === "executableNotFound") {
-      return "toolNotFound";
-    }
-    return "toolFailed";
+    const settings = await this.getSettings(textDocument);
+    const statusKey = toolStatusKey(settings);
+    // Another lint may have read these settings and still be probing the
+    // tool. Until that ends, the gate would call it a failed tool.
+    await this.toolProbes.get(statusKey);
+    return {
+      settings,
+      verdict: this.lintGate(textDocument, settings),
+      toolStatus: this.toolStatusByPath.get(statusKey),
+    };
   }
 
   private async collectDiagnostics(textDocument: vscode.TextDocument) {
@@ -900,23 +775,11 @@ export default class ShellCheckProvider
   ) {
     // Checked before the settings are read, since reading them clears the
     // document's results.
-    if (!this.isAllowedTextDocument(textDocument)) {
+    if (
+      !this.isAllowedTextDocument(textDocument) ||
+      !this.fixAll.admitLint(textDocument)
+    ) {
       return;
-    }
-    const key = textDocument.uri.toString();
-    const held = this.lintHeldForFix.get(key);
-    if (held) {
-      // The run lints the text it opens, so the open event asks for nothing.
-      if (held.opened) {
-        held.requested = textDocument;
-      }
-      return;
-    }
-    if (this.clearedFiles.has(key)) {
-      if (!isShownInEditor(textDocument.uri)) {
-        return;
-      }
-      this.clearedFiles.delete(key);
     }
 
     const settings: ShellCheckSettings = await this.getSettings(textDocument);
@@ -933,6 +796,7 @@ export default class ShellCheckProvider
       return;
     }
 
+    const key = textDocument.uri.toString();
     let delayer = this.delayers[key];
     if (!delayer) {
       delayer = new ThrottledDelayer<LintRun | undefined>(
