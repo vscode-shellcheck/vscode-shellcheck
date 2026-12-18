@@ -1,3 +1,9 @@
+## [0.48.7](https://github.com/vscode-shellcheck/vscode-shellcheck/compare/v0.48.6...v0.48.7) (2026-12-18)
+
+### Code Refactoring
+
+* extract the lint gate and return lint results ([#2093](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2093)) ([55714be](https://github.com/vscode-shellcheck/vscode-shellcheck/commit/55714be112845e2cf7e54b87a9e979f32cf5ad28)), closes [#2090](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2090)
+
 ## [0.48.6](https://github.com/vscode-shellcheck/vscode-shellcheck/compare/v0.48.5...v0.48.6) (2026-12-15)
 
 ### Bug Fixes
