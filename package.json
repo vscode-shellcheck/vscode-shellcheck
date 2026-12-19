@@ -113,6 +113,11 @@
         "category": "ShellCheck"
       },
       {
+        "command": "shellcheck.fixAllInWorkspace",
+        "title": "%command.fixAllInWorkspace.title%",
+        "category": "ShellCheck"
+      },
+      {
         "command": "shellcheck.showMenu",
         "title": "%command.showMenu.title%",
         "category": "ShellCheck"

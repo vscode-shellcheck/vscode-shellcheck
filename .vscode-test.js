@@ -65,7 +65,8 @@ export default defineConfig([
     // Everything except the suites that need the workspace folders or the
     // display language the entries below set up, and the Workspace Trust
     // suite, which `npm run test:workspace-trust` runs.
-    files: "out/test/**/!(parity|rc-watch|l10n|workspace-trust).test.js",
+    files:
+      "out/test/**/!(parity|rc-watch|l10n|workspace-trust|fix-all-workspace-e2e|lint-gate).test.js",
     version,
     launchArgs,
     mocha: {
@@ -100,6 +101,18 @@ export default defineConfig([
     mocha: {
       ui: "tdd",
       timeout: 10000,
+    },
+  },
+  {
+    label: "fix-all",
+    files: "out/test/{fix-all-workspace-e2e,lint-gate}.test.js",
+    version,
+    launchArgs,
+    // Opens the workspace the fix-all run and the gate read their folders from.
+    workspaceFolder: "test/fixtures/fix-all/fix-all-workspace.code-workspace",
+    mocha: {
+      ui: "tdd",
+      timeout: 15000,
     },
   },
   ...(l10n
