@@ -55,6 +55,35 @@ suite("FileMatcher", () => {
     assert.strictEqual(excluded, true);
   });
 
+  // Regression: #2097. `D:\\proj` is a string prefix of `D:\\project`.
+  test("a file in a folder whose name only starts with the workspace folder's matches by its absolute path", () => {
+    const matcher = new FileMatcher();
+    const file = "D:\\project\\ignored\\script.sh";
+
+    matcher.configure({ "ect/**": true });
+    assert.strictEqual(matcher.excludes(file, "D:\\proj"), false);
+
+    matcher.configure({ "D:/project/**": true });
+    assert.strictEqual(matcher.excludes(file, "D:\\proj"), true);
+  });
+
+  // Regression: #2097.
+  test("a POSIX sibling of the workspace folder is not treated as inside it", () => {
+    const matcher = new FileMatcher();
+    matcher.configure({ "x/**": true });
+
+    assert.strictEqual(matcher.excludes("/wsx/script.sh", "/ws"), false);
+  });
+
+  test("a folder-relative pattern matches when the workspace folder is a drive root", () => {
+    const matcher = new FileMatcher();
+    matcher.configure({ "ignored/**": true });
+
+    const excluded = matcher.excludes("d:\\ignored\\script.sh", "D:\\");
+
+    assert.strictEqual(excluded, true);
+  });
+
   test("backslash paths match the same patterns as forward-slash paths", () => {
     const matcher = new FileMatcher();
     matcher.configure({ "**/*.zsh": true, "**/folder/**/*.sh": true });

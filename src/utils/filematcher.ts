@@ -41,14 +41,17 @@ export class FileMatcher {
   }
 
   private relativeTo(fsPath: string, folder?: string): string {
-    if (folder && upperCaseDrive(fsPath).startsWith(upperCaseDrive(folder))) {
-      let cuttingPoint = folder.length;
-      if (cuttingPoint < fsPath.length && fsPath.charAt(cuttingPoint) === "/") {
-        cuttingPoint += 1;
-      }
-      return fsPath.substring(cuttingPoint);
+    if (!folder) {
+      return fsPath;
     }
-    return fsPath;
+    // A drive root such as `D:/` already ends in the separator.
+    const base = folder.replace(/\/$/, "");
+    const rest = fsPath.substring(base.length);
+    // The separator check keeps `/ws` from claiming `/wsx/script.sh`.
+    const isInside =
+      upperCaseDrive(fsPath).startsWith(upperCaseDrive(base)) &&
+      (rest === "" || rest.startsWith("/"));
+    return isInside ? rest.substring(1) : fsPath;
   }
 
   public excludes(fsPath: string, root?: string): boolean {
