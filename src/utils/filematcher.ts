@@ -12,6 +12,14 @@ function toPosixPath(fsPath: string): string {
   return fsPath.replace(/\\/g, "/");
 }
 
+// On Windows, VS Code gives a file's drive letter in lower case and
+// `getWorkspaceFolderPath` gives the folder's in upper case.
+function upperCaseDrive(posixPath: string): string {
+  return /^[a-z]:/.test(posixPath)
+    ? posixPath.charAt(0).toUpperCase() + posixPath.slice(1)
+    : posixPath;
+}
+
 const MATCH_OPTIONS = { dot: true, windows: false } as const;
 
 export class FileMatcher {
@@ -33,14 +41,17 @@ export class FileMatcher {
   }
 
   private relativeTo(fsPath: string, folder?: string): string {
-    if (folder && fsPath.indexOf(folder) === 0) {
-      let cuttingPoint = folder.length;
-      if (cuttingPoint < fsPath.length && fsPath.charAt(cuttingPoint) === "/") {
-        cuttingPoint += 1;
-      }
-      return fsPath.substring(cuttingPoint);
+    if (!folder) {
+      return fsPath;
     }
-    return fsPath;
+    // A drive root such as `D:/` already ends in the separator.
+    const base = folder.replace(/\/$/, "");
+    const rest = fsPath.substring(base.length);
+    // The separator check keeps `/ws` from claiming `/wsx/script.sh`.
+    const isInside =
+      upperCaseDrive(fsPath).startsWith(upperCaseDrive(base)) &&
+      (rest === "" || rest.startsWith("/"));
+    return isInside ? rest.substring(1) : fsPath;
   }
 
   public excludes(fsPath: string, root?: string): boolean {
