@@ -1,3 +1,9 @@
+## [0.48.8](https://github.com/vscode-shellcheck/vscode-shellcheck/compare/v0.48.7...v0.48.8) (2026-12-20)
+
+### Bug Fixes
+
+* apply folder-relative ignore patterns on Windows ([#2097](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2097)) ([72e6901](https://github.com/vscode-shellcheck/vscode-shellcheck/commit/72e69012fdd5c3da20481576b867f25f7fd6084a)), closes [#2090](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2090) [#2090](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2090)
+
 ## [0.48.7](https://github.com/vscode-shellcheck/vscode-shellcheck/compare/v0.48.6...v0.48.7) (2026-12-18)
 
 ### Code Refactoring
