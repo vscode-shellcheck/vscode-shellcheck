@@ -44,6 +44,7 @@
   "Open ShellCheck rule documentation": "ShellCheck 규칙 문서 열기",
   "Show wiki for {0}": "{0} 위키 보기",
   "Disable {0} for this line": "이 줄에서 {0} 사용 안 함",
+  "Disable {0} for this file": "이 파일에서 {0} 사용 안 함",
   "Fix all auto-fixable issues": "자동으로 수정 가능한 문제 모두 수정",
   "OK": "확인",
   "Installation Guide": "설치 가이드",

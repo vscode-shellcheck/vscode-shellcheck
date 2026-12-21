@@ -44,6 +44,7 @@
   "Open ShellCheck rule documentation": "Abrir a documentação da regra do ShellCheck",
   "Show wiki for {0}": "Mostrar a wiki de {0}",
   "Disable {0} for this line": "Desabilitar {0} para esta linha",
+  "Disable {0} for this file": "Desabilitar {0} para este arquivo",
   "Fix all auto-fixable issues": "Corrigir todos os problemas corrigíveis automaticamente",
   "OK": "OK",
   "Installation Guide": "Guia de Instalação",

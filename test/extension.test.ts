@@ -109,6 +109,121 @@ for (const runtime of RUNTIMES) {
       );
     });
 
+    test("disables a rule after a shebang", async () => {
+      const document = await openDocument("#!/bin/bash\nx=1\n", "shellscript");
+
+      await vscode.commands.executeCommand(
+        "shellcheck.disableCheckForFile",
+        document,
+        "SC2034",
+      );
+
+      assert.strictEqual(
+        document.getText(),
+        "#!/bin/bash\n# shellcheck disable=SC2034\nx=1\n",
+      );
+    });
+
+    test("disables a rule at the top when no shebang is present", async () => {
+      const document = await openDocument("x=1\n", "shellscript");
+
+      await vscode.commands.executeCommand(
+        "shellcheck.disableCheckForFile",
+        document,
+        "SC2034",
+      );
+
+      assert.strictEqual(
+        document.getText(),
+        "# shellcheck disable=SC2034\nx=1\n",
+      );
+    });
+
+    test("disables a rule after a one-line shebang", async () => {
+      const document = await openDocument("#!/bin/bash", "shellscript");
+
+      await vscode.commands.executeCommand(
+        "shellcheck.disableCheckForFile",
+        document,
+        "SC2034",
+      );
+
+      assert.strictEqual(
+        document.getText(),
+        "#!/bin/bash\n# shellcheck disable=SC2034\n",
+      );
+    });
+
+    test("disables a rule with CRLF line endings", async () => {
+      const document = await openDocument("x=1\n", "shellscript");
+      const editor = await vscode.window.showTextDocument(document);
+      await editor.edit((builder) => {
+        builder.setEndOfLine(vscode.EndOfLine.CRLF);
+      });
+
+      await vscode.commands.executeCommand(
+        "shellcheck.disableCheckForFile",
+        document,
+        "SC2034",
+      );
+
+      assert.strictEqual(
+        document.getText(),
+        "# shellcheck disable=SC2034\r\nx=1\r\n",
+      );
+    });
+
+    test("disables a rule for a line with CRLF line endings", async () => {
+      const document = await openDocument("  x=1\n", "shellscript");
+      const editor = await vscode.window.showTextDocument(document);
+      await editor.edit((builder) => {
+        builder.setEndOfLine(vscode.EndOfLine.CRLF);
+      });
+
+      await vscode.commands.executeCommand(
+        "shellcheck.disableCheckForLine",
+        document,
+        "SC2034",
+        new vscode.Range(0, 0, 0, 5),
+      );
+
+      assert.strictEqual(
+        document.getText(),
+        "  # shellcheck disable=SC2034\r\n  x=1\r\n",
+      );
+    });
+
+    test("offers a file disable action for a rule", async () => {
+      const document = await openDocument("#!/bin/bash\nx=1\n", "shellscript");
+      const diagnostics = await waitForDiagnostics(
+        document,
+        5000,
+        hasUnusedVariable,
+        { acceptCurrent: true },
+      );
+
+      const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>(
+        "vscode.executeCodeActionProvider",
+        document.uri,
+        diagnostics[0].range,
+      );
+      const fileAction = actions?.find(
+        (action) =>
+          typeof action.title === "string" &&
+          action.title.endsWith("Disable SC2034 for this file"),
+      );
+
+      assert.ok(fileAction);
+      assert.strictEqual(
+        fileAction.command?.command,
+        "shellcheck.disableCheckForFile",
+      );
+      assert.deepStrictEqual(fileAction.command?.arguments, [
+        document,
+        "SC2034",
+      ]);
+    });
+
     test("clears diagnostics when the document starts matching ignorePatterns", async () => {
       const document = await openDocument("#!/bin/bash\nx=1", "shellscript");
       await waitForDiagnostics(document, 5000, hasUnusedVariable, {
