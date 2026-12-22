@@ -15,10 +15,12 @@ import {
   isAffected,
   parseRcArgs,
 } from "./config-files.js";
+import { FixAllController } from "./fix-all-controller.js";
 import { FixAllProvider } from "./fix-all.js";
 import {
   isLintedDocument,
   isOutOfNativeReach,
+  LintVerdict,
   lintVerdict,
 } from "./lint-gate.js";
 import { createParser, ParseResult } from "./parser.js";
@@ -52,6 +54,7 @@ namespace CommandIds {
   export const disableCheckForLine: string = "shellcheck.disableCheckForLine";
   export const openRuleDoc: string = "shellcheck.openRuleDoc";
   export const collectDiagnostics: string = "shellcheck.collectDiagnostics";
+  export const fixAllInWorkspace: string = "shellcheck.fixAllInWorkspace";
 }
 
 /**
@@ -75,6 +78,13 @@ function lintDelay(settings: ShellCheckSettings): number {
   return settings.runtime === "wasm" ? 750 : 250;
 }
 
+/** A finished run: the text it linted, what it found and how it exited. */
+export interface LintRun {
+  text: string;
+  results: ParseResult[];
+  exitCode: number | null;
+}
+
 export type ToolStatus =
   | { ok: true; version: SemVer; ghcVersion?: string }
   | { ok: false; reason: "executableNotFound" | "executionFailed" };
@@ -88,6 +98,13 @@ function toolStatusByError(error: any): ToolStatus {
   }
 
   return { ok: false, reason: "executionFailed" };
+}
+
+/** Whether a document gets linted, and what that was decided from. */
+export interface LintJudgement {
+  settings: ShellCheckSettings;
+  verdict: LintVerdict;
+  toolStatus?: ToolStatus;
 }
 
 export default class ShellCheckProvider
@@ -105,11 +122,12 @@ export default class ShellCheckProvider
   };
 
   private delayers: {
-    [key: string]: ThrottledDelayer<ParseResult[] | undefined>;
+    [key: string]: ThrottledDelayer<LintRun | undefined>;
   };
   private readonly settingsByUri: Map<string, ShellCheckSettings>;
   private readonly toolStatusByPath: Map<string, ToolStatus>;
   private readonly toolProbes: Map<string, Promise<void>>;
+  private readonly fixAll: FixAllController;
   private readonly diagnosticCollection: vscode.DiagnosticCollection;
   private readonly codeActionCollection: Map<
     string,
@@ -134,6 +152,14 @@ export default class ShellCheckProvider
     this.settingsByUri = new Map();
     this.toolStatusByPath = new Map();
     this.toolProbes = new Map();
+    this.fixAll = new FixAllController({
+      judge: (document) => this.judge(document),
+      runLint: (document, settings) =>
+        this.runLint(document, settings, "workspaceFix"),
+      triggerLint: (document) => this.triggerLint(document),
+      clearResults: (uri) => this.setResultCollections(uri),
+    });
+    context.subscriptions.push(this.fixAll);
     this.diagnosticCollection =
       vscode.languages.createDiagnosticCollection("shellcheck");
     this.codeActionCollection = new Map();
@@ -193,6 +219,10 @@ export default class ShellCheckProvider
         async (editor) => {
           return await this.collectDiagnostics(editor.document);
         },
+      ),
+      vscode.commands.registerCommand(
+        CommandIds.fixAllInWorkspace,
+        async () => await this.fixAll.run(),
       ),
     );
 
@@ -606,6 +636,37 @@ export default class ShellCheckProvider
     return isLintedDocument(textDocument, allowedDocumentSelector);
   }
 
+  /** The gate every lint goes through, the triggers and the run alike. */
+  private lintGate(
+    textDocument: vscode.TextDocument,
+    settings: ShellCheckSettings,
+  ): LintVerdict {
+    return lintVerdict(textDocument, settings, {
+      folderPath: getWorkspaceFolderPath(textDocument.uri, false),
+      toolOk: this.toolStatusByPath.get(toolStatusKey(settings))?.ok === true,
+    });
+  }
+
+  private async judge(
+    textDocument: vscode.TextDocument,
+  ): Promise<LintJudgement | undefined> {
+    // Checked before the settings are read, since reading them clears the
+    // document's results.
+    if (!this.isAllowedTextDocument(textDocument)) {
+      return undefined;
+    }
+    const settings = await this.getSettings(textDocument);
+    const statusKey = toolStatusKey(settings);
+    // Another lint may have read these settings and still be probing the
+    // tool. Until that ends, the gate would call it a failed tool.
+    await this.toolProbes.get(statusKey);
+    return {
+      settings,
+      verdict: this.lintGate(textDocument, settings),
+      toolStatus: this.toolStatusByPath.get(statusKey),
+    };
+  }
+
   private async collectDiagnostics(textDocument: vscode.TextDocument) {
     const output: string[] = [
       "# ShellCheck Diagnostics Report\n",
@@ -715,7 +776,10 @@ export default class ShellCheckProvider
   ) {
     // Checked before the settings are read, since reading them clears the
     // document's results.
-    if (!this.isAllowedTextDocument(textDocument)) {
+    if (
+      !this.isAllowedTextDocument(textDocument) ||
+      !this.fixAll.admitLint(textDocument)
+    ) {
       return;
     }
 
@@ -724,10 +788,7 @@ export default class ShellCheckProvider
       return;
     }
 
-    const verdict = lintVerdict(textDocument, settings, {
-      folderPath: getWorkspaceFolderPath(textDocument.uri, false),
-      toolOk: this.toolStatusByPath.get(toolStatusKey(settings))?.ok === true,
-    });
+    const verdict = this.lintGate(textDocument, settings);
     if (verdict === "disabled") {
       this.setResultCollections(textDocument.uri);
       return;
@@ -739,7 +800,7 @@ export default class ShellCheckProvider
     const key = textDocument.uri.toString();
     let delayer = this.delayers[key];
     if (!delayer) {
-      delayer = new ThrottledDelayer<ParseResult[] | undefined>(
+      delayer = new ThrottledDelayer<LintRun | undefined>(
         settings.trigger === RunTrigger.onType ? 250 : 0,
       );
       this.delayers[key] = delayer;
@@ -748,16 +809,17 @@ export default class ShellCheckProvider
     // Per call, not per delayer: the delayers outlive a configuration change,
     // so a delay baked in at creation would survive a runtime switch.
     delayer.trigger(
-      () => this.runLint(textDocument, settings),
+      () => this.runLint(textDocument, settings, "event"),
       lintDelay(settings),
     );
   }
 
-  /** Returns the results, or undefined when the run does not finish. */
+  /** Returns the finished run, or undefined when it does not finish. */
   private async runLint(
     textDocument: vscode.TextDocument,
     settings: ShellCheckSettings,
-  ): Promise<ParseResult[] | undefined> {
+    source: "event" | "workspaceFix",
+  ): Promise<LintRun | undefined> {
     const statusKey = toolStatusKey(settings);
     const toolStatus = this.toolStatusByPath.get(statusKey);
     if (!toolStatus) {
@@ -795,6 +857,7 @@ export default class ShellCheckProvider
 
     let lintResult: LintResult;
     let version: number;
+    let text: string;
     try {
       const runner = await this.runtimeManager.getRunner();
       // The wasm runtime reads every file through workspace.fs, so it takes
@@ -809,13 +872,21 @@ export default class ShellCheckProvider
               ),
             }
           : { cwd: await this.nativeWorkingDirectory(textDocument, settings) };
+      // A workspace fix can take the document during debounce or mount resolution.
+      if (
+        source === "event" &&
+        !this.fixAll.canRunQueuedLint(textDocument.uri)
+      ) {
+        return;
+      }
       this.watchRcfile(textDocument, settings, cwd);
       version = textDocument.version;
+      text = textDocument.getText();
       lintResult = await runner.run({
         documentKey: textDocument.uri.toString(),
         executablePath: executable.path,
         args,
-        stdin: textDocument.getText(),
+        stdin: text,
         cwd,
         mount,
         timeoutMs: settings.runTimeout * 1000,
@@ -862,7 +933,7 @@ export default class ShellCheckProvider
       return;
     }
     this.setResultCollections(textDocument.uri, { version, results: result });
-    return result ?? [];
+    return { text, results: result ?? [], exitCode: lintResult.exitCode };
   }
 
   /** Only on the native runtime: the wasm runtime resolves `--rcfile` inside

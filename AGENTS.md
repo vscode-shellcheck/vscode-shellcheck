@@ -22,6 +22,7 @@ The extension keeps working in Restricted Mode (`untrustedWorkspaces.supported` 
 - The native runtime spawns ShellCheck through `execa` without a shell, so a setting's values stay arguments. `shellcheck.customArgs` is unrestricted only because no ShellCheck flag runs a program or writes a file; restrict it if one ever does.
 - Anything else that needs trust checks `vscode.workspace.isTrusted` before running and hides its UI behind the `isWorkspaceTrusted` context key, and the `untrustedWorkspaces` description says what Restricted Mode turns off.
 - Every restricted setting has a case in `test/workspace-trust.test.ts`, which runs in Restricted Mode; [`CONTRIBUTING.md`](CONTRIBUTING.md) explains its runner.
+- The workspace fix-all command (`shellcheck.fixAllInWorkspace`) follows this section: it has no trust gate, since it lints workspace files the same way lint-on-open does, and it changes files only after the person chooses Apply or Preview…
 
 ## Docs
 
