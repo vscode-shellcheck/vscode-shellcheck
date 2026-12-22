@@ -445,8 +445,8 @@
     "semver": "^7.8.6"
   },
   "devDependencies": {
-    "@semantic-release/changelog": "^7.0.0",
-    "@semantic-release/git": "^11.0.1",
+    "@semantic-release/changelog": "^8.0.0",
+    "@semantic-release/git": "^12.0.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "^22.20.8",
     "@types/picomatch": "^4.0.3",
@@ -466,7 +466,7 @@
     "neostandard": "^0.14.2",
     "npm-run-all2": "^9.1.0",
     "prettier": "^3.10.3",
-    "semantic-release": "^25.0.9",
+    "semantic-release": "^26.0.3",
     "semantic-release-stop-before-publish": "^2.0.0",
     "semantic-release-vsce": "^6.1.8",
     "svg2ttf": "^6.1.0",
