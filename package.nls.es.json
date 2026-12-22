@@ -3,6 +3,7 @@
   "description": "Integra en VS Code ShellCheck, un linter para scripts de shell.",
   "command.runLint.title": "Analizar el documento actual",
   "command.collectDiagnostics.title": "Recopilar diagnósticos del documento actual",
+  "command.fixAllInWorkspace.title": "Corregir todos los problemas del área de trabajo que admiten corrección automática",
   "command.showMenu.title": "Mostrar menú",
   "command.useWasmRuntime.title": "Usar el entorno de ejecución experimental de WebAssembly",
   "icon.shellcheck-logo.description": "Logotipo de ShellCheck",

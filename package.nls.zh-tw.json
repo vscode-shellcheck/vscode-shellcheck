@@ -3,6 +3,7 @@
   "description": "將 Shell 指令碼檢查工具 ShellCheck 整合至 VS Code。",
   "command.runLint.title": "檢查目前的文件",
   "command.collectDiagnostics.title": "收集目前文件的診斷資訊",
+  "command.fixAllInWorkspace.title": "修正工作區中所有可自動修正的問題",
   "command.showMenu.title": "顯示功能表",
   "command.useWasmRuntime.title": "使用實驗性的 WebAssembly 執行階段",
   "icon.shellcheck-logo.description": "ShellCheck 標誌",
