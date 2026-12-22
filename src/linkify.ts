@@ -19,8 +19,8 @@ class SourceDirectiveLink extends vscode.DocumentLink {
 }
 
 const SCRIPTDIR = "SCRIPTDIR";
-/** An absolute POSIX path, or a Windows one with a drive letter. */
-const ABSOLUTE_PATH = /^(\/|[A-Za-z]:[\\/])/;
+/** The root of an absolute POSIX path, or of a Windows one with a drive letter. */
+const PATH_ROOT = /^(\/+|[A-Za-z]:[\\/]+)/;
 
 export class LinkifyProvider implements vscode.DocumentLinkProvider {
   constructor(
@@ -120,24 +120,30 @@ export class LinkifyProvider implements vscode.DocumentLinkProvider {
   /**
    * Mirrors ShellCheck's `findSourceFile`: the path against the working
    * directory the linter gives ShellCheck, then against each `source-path`.
+   * An absolute path is tried without its root in those places first, and as
+   * is only after them.
    */
   private sourceCandidates(
     document: vscode.Uri,
     sourcePath: string,
     sourcePaths: readonly string[],
   ): vscode.Uri[] {
-    const scriptDirectory =
-      document.scheme === "untitled"
-        ? undefined
-        : vscode.Uri.joinPath(document, "..");
-    const resolve = (base: vscode.Uri | undefined, path: string) =>
-      resolvePath(document, base, scriptDirectory, path);
-
     const workingDirectory = this.workingDirectory(document);
-    const candidates = [resolve(workingDirectory, sourcePath)];
+    // The linter passes the script on stdin, so ShellCheck takes its working
+    // directory for the script's.
+    const resolve = (base: vscode.Uri | undefined, path: string) =>
+      resolvePath(document, base, workingDirectory, path);
+
+    const relativePath = sourcePath.replace(PATH_ROOT, "");
+    const candidates = [resolve(workingDirectory, relativePath)];
     for (const searchPath of sourcePaths) {
       const searchDirectory = resolve(workingDirectory, searchPath);
-      candidates.push(searchDirectory && resolve(searchDirectory, sourcePath));
+      candidates.push(
+        searchDirectory && resolve(searchDirectory, relativePath),
+      );
+    }
+    if (relativePath !== sourcePath) {
+      candidates.push(resolve(workingDirectory, sourcePath));
     }
     return candidates.filter((candidate) => candidate !== undefined);
   }
@@ -186,7 +192,7 @@ function findDirectiveKeys(document: vscode.TextDocument): DirectiveKey[] {
 
 /**
  * `path` as ShellCheck reads it: absolute as is, else against `base`, with a
- * leading `SCRIPTDIR` segment standing for the script's own folder.
+ * leading `SCRIPTDIR` segment standing for `scriptDirectory`.
  * Undefined when the folder it needs is unknown.
  */
 function resolvePath(
@@ -195,7 +201,7 @@ function resolvePath(
   scriptDirectory: vscode.Uri | undefined,
   path: string,
 ): vscode.Uri | undefined {
-  if (ABSOLUTE_PATH.test(path)) {
+  if (PATH_ROOT.test(path)) {
     // An untitled script is linted from the local file system.
     return document.scheme === "file" || document.scheme === "untitled"
       ? vscode.Uri.file(path)

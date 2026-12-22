@@ -1,4 +1,6 @@
 import assert from "node:assert";
+import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as vscode from "vscode";
@@ -91,6 +93,25 @@ const FIXTURE_CASES: readonly FixtureCase[] = [
     script: "scripts/workspace-root.sh",
     workspaceFolder: fixtureRoot,
     expected: [{ text: "lib/helper.sh", target: undefined }],
+  },
+  {
+    name: "useWorkspaceRootAsCwd on links SCRIPTDIR from the workspace folder",
+    script: "scripts/scriptdir-workspace-root.sh",
+    useWorkspaceRootAsCwd: true,
+    workspaceFolder: fixtureRoot,
+    expected: [{ text: "SCRIPTDIR/lib/helper.sh", target: "lib/helper.sh" }],
+  },
+  {
+    name: "absolute path links the file under the working directory",
+    script: "scripts/absolute.sh",
+    useWorkspaceRootAsCwd: true,
+    workspaceFolder: fixtureRoot,
+    expected: [{ text: "/lib/helper.sh", target: "lib/helper.sh" }],
+  },
+  {
+    name: "absolute path links the file under source-path",
+    script: "scripts/absolute-source-path.sh",
+    expected: [{ text: "/helper.sh", target: "lib/helper.sh" }],
   },
   {
     name: "/dev/null gets no link and a missing file no target",
@@ -187,6 +208,33 @@ eval \`uname -r\`
       assert.deepStrictEqual(links, [
         { text: helperPath.fsPath, target: "lib/helper.sh" },
       ]);
+    });
+
+    test("absolute path links the file under the working directory before itself", async () => {
+      const directory = await fs.mkdtemp(path.join(os.tmpdir(), "linkify-"));
+      try {
+        const absolutePath = path.join(directory, "lib.sh");
+        const nestedPath = path.join(
+          directory,
+          path.relative(path.parse(directory).root, absolutePath),
+        );
+        const script = path.join(directory, "script.sh");
+        await fs.mkdir(path.dirname(nestedPath), { recursive: true });
+        await fs.writeFile(absolutePath, "");
+        await fs.writeFile(nestedPath, "");
+        await fs.writeFile(script, `# shellcheck source=${absolutePath}\n`);
+        const linker = new LinkifyProvider(() => undefined);
+        const document = await vscode.workspace.openTextDocument(script);
+
+        const [link] = await sourceLinks(linker, document);
+
+        assert.strictEqual(
+          path.resolve(fixtureRoot.fsPath, link.target!),
+          vscode.Uri.file(nestedPath).fsPath,
+        );
+      } finally {
+        await fs.rm(directory, { recursive: true, force: true });
+      }
     });
 
     test("relative path in an untitled script gets no link", async () => {
