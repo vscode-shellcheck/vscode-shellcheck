@@ -3,6 +3,7 @@
   "description": "Shell スクリプト用のリンターである ShellCheck を VS Code に統合します。",
   "command.runLint.title": "現在のドキュメントをチェック",
   "command.collectDiagnostics.title": "現在のドキュメントの診断情報を収集",
+  "command.fixAllInWorkspace.title": "ワークスペース内の自動修正可能な問題をすべて修正",
   "command.showMenu.title": "メニューを表示",
   "command.useWasmRuntime.title": "試験段階の WebAssembly ランタイムを使用",
   "icon.shellcheck-logo.description": "ShellCheck のロゴ",
