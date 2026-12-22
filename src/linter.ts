@@ -2,12 +2,6 @@ import { SemVer } from "semver";
 import * as vscode from "vscode";
 import { ShellCheckExtensionApi } from "./api.js";
 import {
-  ConfigFileChange,
-  ConfigFileWatcher,
-  isAffected,
-  parseRcArgs,
-} from "./config-files.js";
-import {
   applyFailureEffect,
   describeShellCheckError,
   effectOfSelection,
@@ -15,6 +9,12 @@ import {
   FailureNotification,
   WasmFailureNotifier,
 } from "./failure-ux.js";
+import {
+  ConfigFileChange,
+  ConfigFileWatcher,
+  isAffected,
+  parseRcArgs,
+} from "./config-files.js";
 import { FixAllController } from "./fix-all-controller.js";
 import { FixAllProvider } from "./fix-all.js";
 import {
@@ -28,10 +28,10 @@ import { RuntimeManager } from "./runtime/manager.js";
 import { nativeRuntime } from "./runtime/native.js";
 import {
   LintResult,
+  RunTimeoutError,
   RunnerDisposedError,
   RunSupersededError,
   RuntimeKind,
-  RunTimeoutError,
   WasmRuntimeError,
 } from "./runtime/types.js";
 import { hasHostAbsolutePath } from "./runtime/wasm/guest-path.js";
@@ -42,12 +42,12 @@ import {
   RunTrigger,
   ShellCheckSettings,
 } from "./settings.js";
-import type { StatusSnapshot, StatusSource } from "./status-bar.js";
 import { ThrottledDelayer } from "./utils/async.js";
 import { getWikiUrlForRule } from "./utils/link.js";
 import * as logging from "./utils/logging/index.js";
 import { getWorkspaceFolderPath } from "./utils/path.js";
 import { shellDialectForUri } from "./utils/shell-dialect.js";
+import type { StatusSnapshot, StatusSource } from "./status-bar.js";
 
 namespace CommandIds {
   export const runLint: string = "shellcheck.runLint";
@@ -77,6 +77,10 @@ function lintDelay(settings: ShellCheckSettings): number {
     return 0;
   }
   return settings.runtime === "wasm" ? 750 : 250;
+}
+
+function lineEndingOf(document: vscode.TextDocument): string {
+  return document.eol === vscode.EndOfLine.CRLF ? "\r\n" : "\n";
 }
 
 /** A finished run: the text it linted, what it found and how it exited. */
@@ -769,31 +773,24 @@ export default class ShellCheckProvider
       return;
     }
 
-    const lineEnding =
-      textDocument.eol === vscode.EndOfLine.CRLF ? "\r\n" : "\n";
-    let position: vscode.Position;
-    let directive: string;
+    const firstLine = textDocument.lineAt(0);
+    const hasShebang = firstLine.text.startsWith("#!");
+    const position = hasShebang
+      ? firstLine.rangeIncludingLineBreak.end
+      : firstLine.range.start;
+    const lineEnding = lineEndingOf(textDocument);
+    // A document that is only a shebang has no line break to insert after.
+    const separator =
+      hasShebang && textDocument.lineCount === 1 ? lineEnding : "";
 
-    // Check if the first line is a shebang (#!) and insert directive after it, otherwise insert at the top of the file
-    if (
-      textDocument.lineCount > 0 &&
-      textDocument.lineAt(0).text.startsWith("#!")
-    ) {
-      if (textDocument.lineCount === 1) {
-        position = textDocument.positionAt(textDocument.getText().length);
-        directive = `${lineEnding}# shellcheck disable=${ruleId}${lineEnding}`;
-      } else {
-        position = new vscode.Position(1, 0);
-        directive = `# shellcheck disable=${ruleId}${lineEnding}`;
-      }
-    } else {
-      position = new vscode.Position(0, 0);
-      directive = `# shellcheck disable=${ruleId}${lineEnding}`;
-    }
+    const textEdit = vscode.TextEdit.insert(
+      position,
+      `${separator}# shellcheck disable=${ruleId}${lineEnding}`,
+    );
 
-    const textEdit = vscode.TextEdit.insert(position, directive);
     const edit = new vscode.WorkspaceEdit();
     edit.set(textDocument.uri, [textEdit]);
+
     await vscode.workspace.applyEdit(edit);
   }
 
@@ -805,21 +802,18 @@ export default class ShellCheckProvider
     if (!this.isAllowedTextDocument(textDocument)) {
       return;
     }
-
     const targetLine = textDocument.lineAt(range.start.line);
     const indent = targetLine.text.substring(
       0,
       targetLine.firstNonWhitespaceCharacterIndex,
     );
-    const lineEnding =
-      textDocument.eol === vscode.EndOfLine.CRLF ? "\r\n" : "\n";
 
     const textEdit = vscode.TextEdit.insert(
       new vscode.Position(
         range.start.line,
         targetLine.firstNonWhitespaceCharacterIndex,
       ),
-      `# shellcheck disable=${ruleId}${lineEnding}${indent}`,
+      `# shellcheck disable=${ruleId}${lineEndingOf(textDocument)}${indent}`,
     );
 
     const edit = new vscode.WorkspaceEdit();
