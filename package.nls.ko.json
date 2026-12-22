@@ -3,6 +3,7 @@
   "description": "셸 스크립트 검사 도구인 ShellCheck를 VS Code에 통합합니다.",
   "command.runLint.title": "현재 문서 검사",
   "command.collectDiagnostics.title": "현재 문서의 진단 정보 수집",
+  "command.fixAllInWorkspace.title": "작업 영역에서 자동으로 수정 가능한 문제 모두 수정",
   "command.showMenu.title": "메뉴 표시",
   "command.useWasmRuntime.title": "실험적 WebAssembly 런타임 사용",
   "icon.shellcheck-logo.description": "ShellCheck 로고",

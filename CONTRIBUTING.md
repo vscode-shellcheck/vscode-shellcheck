@@ -47,6 +47,7 @@ Every test runs inside a real VS Code instance through `@vscode/test-cli`. Each 
 | Label         | Suites                                                      | Opens                              |
 | ------------- | ----------------------------------------------------------- | ---------------------------------- |
 | `integration` | Every `test/*.test.ts` not listed below                     | No folder                          |
+| `fix-all`     | `fix-all-workspace-e2e.test.ts` and `lint-gate.test.ts`     | `test/fixtures/fix-all`            |
 | `parity`      | `parity.test.ts`: native and WebAssembly give equal results | `test/fixtures/wasm-parity`        |
 | `rc-watch`    | `rc-watch.test.ts`                                          | `test/fixtures/rc-watch/workspace` |
 | `l10n-zh-cn`  | `l10n.test.ts`, only with `VSCODE_TEST_L10N=1`              | No folder, Simplified Chinese UI   |

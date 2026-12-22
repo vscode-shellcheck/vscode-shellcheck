@@ -3,6 +3,7 @@
   "description": "将 Shell 脚本检查工具 ShellCheck 集成到 VS Code 中。",
   "command.runLint.title": "检查当前文档",
   "command.collectDiagnostics.title": "收集当前文档的诊断信息",
+  "command.fixAllInWorkspace.title": "修复工作区中所有可自动修复的问题",
   "command.showMenu.title": "显示菜单",
   "command.useWasmRuntime.title": "使用实验性的 WebAssembly 运行时",
   "icon.shellcheck-logo.description": "ShellCheck 徽标",
