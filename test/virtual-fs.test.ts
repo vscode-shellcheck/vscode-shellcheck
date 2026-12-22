@@ -13,6 +13,7 @@ const SCHEME = "shellcheck-test";
 /** Just enough of a file system to open documents from, recording reads. */
 class MemoryFileSystem implements vscode.FileSystemProvider {
   public readonly reads: string[] = [];
+  public beforeStat?: (path: string) => Promise<void>;
   /** Runs before a read answers, so a test can act while a lint waits for it. */
   public beforeRead: (path: string) => Promise<void> = async () => undefined;
   private readonly files = new Map<string, Uint8Array>();
@@ -35,7 +36,8 @@ class MemoryFileSystem implements vscode.FileSystemProvider {
     return new vscode.Disposable(() => undefined);
   }
 
-  public stat(uri: vscode.Uri): vscode.FileStat {
+  public async stat(uri: vscode.Uri): Promise<vscode.FileStat> {
+    await this.beforeStat?.(uri.path);
     const file = this.files.get(uri.path);
     if (file) {
       return {
@@ -118,15 +120,20 @@ async function lintDocument(path: string): Promise<[string, number][]> {
 }
 
 /** Runs the workspace fix-all command over one file, with its notifications answered. */
-async function fixAllOver(uri: vscode.Uri): Promise<void> {
+async function fixAllOver(uri: vscode.Uri): Promise<string> {
+  let message = "";
   const { findFiles } = vscode.workspace;
   const { showInformationMessage } = vscode.window;
   Object.assign(vscode.workspace, { findFiles: async () => [uri] });
   Object.assign(vscode.window, {
-    showInformationMessage: async () => undefined,
+    showInformationMessage: async (text: string) => {
+      message = text;
+      return undefined;
+    },
   });
   try {
     await vscode.commands.executeCommand("shellcheck.fixAllInWorkspace");
+    return message;
   } finally {
     Object.assign(vscode.workspace, { findFiles });
     Object.assign(vscode.window, { showInformationMessage });
@@ -179,6 +186,41 @@ suite("WebAssembly runtime on a virtual file system", function () {
       ["SC2154", 4],
       ["SC2086", 4],
     ]);
+  });
+
+  test("a pending lint cannot supersede workspace fix-all during mount resolution", async () => {
+    memory.add("/queued/.shellcheckrc", "external-sources=true\n");
+    memory.add("/queued/script.sh", "#!/bin/bash\nunused=1\n");
+    await lintDocument("/queued/script.sh");
+    const { uri } = vscode.window.activeTextEditor!.document;
+    const pending = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    // Pause the ordinary lint until the workspace run is inside ShellCheck.
+    memory.beforeStat = async (path) => {
+      if (path === "/queued") {
+        memory.beforeStat = undefined;
+        pending.resolve();
+        await resume.promise;
+      }
+    };
+    memory.beforeRead = async (path) => {
+      if (path === "/queued/.shellcheckrc") {
+        resume.resolve();
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
+    };
+    try {
+      await vscode.commands.executeCommand("shellcheck.runLint");
+      await pending.promise;
+      assert.strictEqual(
+        await fixAllOver(uri),
+        "No auto-fixable issues were found.",
+      );
+    } finally {
+      resume.resolve();
+      memory.beforeStat = undefined;
+      memory.beforeRead = async () => undefined;
+    }
   });
 
   // Regression: #2090 review. The workspace fix-all held back every lint of the

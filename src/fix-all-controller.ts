@@ -99,6 +99,12 @@ export class FixAllController implements vscode.Disposable {
     return true;
   }
 
+  /** An already admitted event predates the hold, so it needs no follow-up lint. */
+  public canRunQueuedLint(uri: vscode.Uri): boolean {
+    const key = uri.toString();
+    return !this.held.has(key) && !this.cleared.has(key);
+  }
+
   /** Lints a file, open or not. A second run shares a lint still going on. */
   private lintFile(uri: vscode.Uri): Promise<FileLint> {
     const key = uri.toString();

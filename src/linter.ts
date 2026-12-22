@@ -154,7 +154,8 @@ export default class ShellCheckProvider
     this.toolProbes = new Map();
     this.fixAll = new FixAllController({
       judge: (document) => this.judge(document),
-      runLint: (document, settings) => this.runLint(document, settings),
+      runLint: (document, settings) =>
+        this.runLint(document, settings, "workspaceFix"),
       triggerLint: (document) => this.triggerLint(document),
       clearResults: (uri) => this.setResultCollections(uri),
     });
@@ -808,7 +809,7 @@ export default class ShellCheckProvider
     // Per call, not per delayer: the delayers outlive a configuration change,
     // so a delay baked in at creation would survive a runtime switch.
     delayer.trigger(
-      () => this.runLint(textDocument, settings),
+      () => this.runLint(textDocument, settings, "event"),
       lintDelay(settings),
     );
   }
@@ -817,6 +818,7 @@ export default class ShellCheckProvider
   private async runLint(
     textDocument: vscode.TextDocument,
     settings: ShellCheckSettings,
+    source: "event" | "workspaceFix",
   ): Promise<LintRun | undefined> {
     const statusKey = toolStatusKey(settings);
     const toolStatus = this.toolStatusByPath.get(statusKey);
@@ -870,6 +872,13 @@ export default class ShellCheckProvider
               ),
             }
           : { cwd: await this.nativeWorkingDirectory(textDocument, settings) };
+      // A workspace fix can take the document during debounce or mount resolution.
+      if (
+        source === "event" &&
+        !this.fixAll.canRunQueuedLint(textDocument.uri)
+      ) {
+        return;
+      }
       this.watchRcfile(textDocument, settings, cwd);
       version = textDocument.version;
       text = textDocument.getText();
