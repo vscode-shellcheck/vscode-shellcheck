@@ -49,6 +49,7 @@
   "Open ShellCheck rule documentation": "Open ShellCheck rule documentation",
   "Show wiki for {0}": "Show wiki for {0}",
   "Disable {0} for this line": "Disable {0} for this line",
+  "Disable {0} for this file": "Disable {0} for this file",
   "Fix all auto-fixable issues": "Fix all auto-fixable issues",
   "ShellCheck: Fixing shell scripts in the workspace": "ShellCheck: Fixing shell scripts in the workspace",
   "No shell scripts were found in the workspace.": "No shell scripts were found in the workspace.",

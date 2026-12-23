@@ -44,6 +44,7 @@
   "Open ShellCheck rule documentation": "Ouvrir la documentation de la règle ShellCheck",
   "Show wiki for {0}": "Afficher le wiki de {0}",
   "Disable {0} for this line": "Désactiver {0} pour cette ligne",
+  "Disable {0} for this file": "Désactiver {0} pour ce fichier",
   "Fix all auto-fixable issues": "Corriger tous les problèmes corrigeables automatiquement",
   "ShellCheck: Fixing shell scripts in the workspace": "ShellCheck : correction des scripts shell de l'espace de travail",
   "No shell scripts were found in the workspace.": "Aucun script shell trouvé dans l'espace de travail.",
