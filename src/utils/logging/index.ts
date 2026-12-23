@@ -1,9 +1,11 @@
+// The build without Winston, on desktop too: nothing here uses what Winston adds,
+// and it does not tree-shake.
 import {
   ExtensionLogger,
   fromVscodeLogLevel,
   LOG_LEVELS,
   type LogLevel,
-} from "@awalsh128/winston-vscode";
+} from "@awalsh128/winston-vscode/dist/browser.js";
 import * as vscode from "vscode";
 import { formatLogMessage } from "../../platform/index.js";
 import { Arguments, Logger } from "./types.js";
