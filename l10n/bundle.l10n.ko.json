@@ -44,6 +44,7 @@
   "Open ShellCheck rule documentation": "ShellCheck 규칙 문서 열기",
   "Show wiki for {0}": "{0} 위키 보기",
   "Disable {0} for this line": "이 줄에서 {0} 사용 안 함",
+  "Disable {0} for this file": "이 파일에서 {0} 사용 안 함",
   "Fix all auto-fixable issues": "자동으로 수정 가능한 문제 모두 수정",
   "ShellCheck: Fixing shell scripts in the workspace": "ShellCheck: 작업 영역의 셸 스크립트를 수정하는 중",
   "No shell scripts were found in the workspace.": "작업 영역에서 셸 스크립트를 찾을 수 없습니다.",

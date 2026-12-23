@@ -44,6 +44,7 @@
   "Open ShellCheck rule documentation": "ShellCheck のルールのドキュメントを開く",
   "Show wiki for {0}": "{0} の wiki を表示",
   "Disable {0} for this line": "この行の {0} を無効にする",
+  "Disable {0} for this file": "このファイルの {0} を無効にする",
   "Fix all auto-fixable issues": "自動修正可能な問題をすべて修正",
   "ShellCheck: Fixing shell scripts in the workspace": "ShellCheck: ワークスペース内のシェル スクリプトを修正しています",
   "No shell scripts were found in the workspace.": "ワークスペースにシェル スクリプトが見つかりませんでした。",

@@ -44,6 +44,7 @@
   "Open ShellCheck rule documentation": "打开 ShellCheck 规则文档",
   "Show wiki for {0}": "查看 {0} 的 wiki",
   "Disable {0} for this line": "对此行禁用 {0}",
+  "Disable {0} for this file": "对此文件禁用 {0}",
   "Fix all auto-fixable issues": "修复所有可自动修复的问题",
   "ShellCheck: Fixing shell scripts in the workspace": "ShellCheck: 正在修复工作区中的 Shell 脚本",
   "No shell scripts were found in the workspace.": "工作区中未找到 Shell 脚本。",
