@@ -39,6 +39,7 @@ async function main() {
       entryPoints: ["src/extension.ts"],
       outfile: "dist/extension.js",
       plugins: [
+        buildToolGuardPlugin,
         /* add to the end of plugins array */
         esbuildProblemMatcherPlugin,
       ],
@@ -67,7 +68,12 @@ async function main() {
       sourcemap: !production,
       sourcesContent: false,
       logLevel: "warning",
-      plugins: [webTwinPlugin, gplGuardPlugin, esbuildProblemMatcherPlugin],
+      plugins: [
+        webTwinPlugin,
+        gplGuardPlugin,
+        buildToolGuardPlugin,
+        esbuildProblemMatcherPlugin,
+      ],
     }),
   ]);
 
@@ -123,6 +129,25 @@ const gplGuardPlugin = {
               ],
             },
     );
+  },
+};
+
+/**
+ * Importing `bindl.config.ts` from the extension pulls in bindl and, through
+ * it, the TypeScript compiler: megabytes that every activation would load.
+ *
+ * @type {import('esbuild').Plugin}
+ */
+const buildToolGuardPlugin = {
+  name: "build-tool-guard",
+  setup(build) {
+    build.onResolve({ filter: /^(bindl|typescript)$/ }, (args) => ({
+      errors: [
+        {
+          text: `The extension must not bundle the build tool ${args.path}, imported by ${args.importer}`,
+        },
+      ],
+    }));
   },
 };
 

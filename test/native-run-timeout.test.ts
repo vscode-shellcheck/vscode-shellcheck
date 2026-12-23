@@ -2,7 +2,7 @@ import assert from "node:assert";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { version as BUNDLED_TOOL_VERSION } from "../bindl.config.js";
+import shellcheck from "../src/shellcheck-version.json" with { type: "json" };
 import {
   closeAllEditors,
   openDocument,
@@ -64,7 +64,7 @@ async function poll<T>(
           "#!/bin/sh",
           'if [ "$1" = "-V" ]; then',
           "  echo 'ShellCheck - shell script analysis tool'",
-          `  echo 'version: ${BUNDLED_TOOL_VERSION}'`,
+          `  echo 'version: ${shellcheck.version}'`,
           "  echo 'license: GNU General Public License, version 3'",
           "  echo 'website: https://www.shellcheck.net'",
           "  exit 0",

@@ -1,6 +1,9 @@
 import { defineConfig, type BindlBinaryTest } from "bindl";
+// JSON, not a .ts module: bindl compiles only this file, so Node has to be
+// able to load whatever it imports as is.
+import shellcheck from "./src/shellcheck-version.json" with { type: "json" };
 
-export const version = "0.12.0";
+const { version } = shellcheck;
 const releaseUrl = `https://github.com/koalaman/shellcheck/releases/download/v${version}/shellcheck-v${version}`;
 
 const unixTest: BindlBinaryTest = {

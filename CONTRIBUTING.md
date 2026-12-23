@@ -8,7 +8,7 @@ Node.js and npm versions are pinned in `mise.toml`; with [mise](https://mise.jdx
 npm ci
 ```
 
-`npm ci` runs [bindl](https://github.com/felipecrs/bindl), which downloads the ShellCheck binaries listed in `bindl.config.ts` into `binaries/`. Set `BINDL_CURRENT_ONLY=true` to download only the binary for your platform, or `BINDL_SKIP=true` to download none. The WebAssembly build comes from the `@vscode-shellcheck/shellcheck-wasm` npm package.
+`npm ci` runs [bindl](https://github.com/felipecrs/bindl), which downloads the ShellCheck binaries listed in `bindl.config.ts` into `binaries/`, at the version in `src/shellcheck-version.json`. Set `BINDL_CURRENT_ONLY=true` to download only the binary for your platform, or `BINDL_SKIP=true` to download none. The WebAssembly build comes from the `@vscode-shellcheck/shellcheck-wasm` npm package.
 
 ## Running the extension
 

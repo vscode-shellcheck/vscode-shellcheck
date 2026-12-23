@@ -7,10 +7,8 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^bindl\\.config\\.ts$/"],
-      "matchStrings": [
-        "export const version = \\\"(?<currentValue>\\d+\\.\\d+\\.\\d+)\\\";"
-      ],
+      "managerFilePatterns": ["/^src/shellcheck-version\\.json$/"],
+      "matchStrings": ["\"version\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
       "depNameTemplate": "koalaman/shellcheck",
       "datasourceTemplate": "github-releases"
     }

@@ -1,8 +1,10 @@
 import { execa } from "execa";
 import { SemVer, lt as semVerLt, parse as semVerParse } from "semver";
 import * as vscode from "vscode";
-import { version as BUNDLED_TOOL_VERSION } from "../../bindl.config.js";
+import shellcheck from "../shellcheck-version.json" with { type: "json" };
 import * as logging from "./logging/index.js";
+
+const BUNDLED_TOOL_VERSION = shellcheck.version;
 
 /** Once a session: every change of a `shellcheck.*` setting probes again. */
 const promptedVersions = new Set<string>();
