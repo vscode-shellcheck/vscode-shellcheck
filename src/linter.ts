@@ -51,6 +51,7 @@ import type { StatusSnapshot, StatusSource } from "./status-bar.js";
 
 namespace CommandIds {
   export const runLint: string = "shellcheck.runLint";
+  export const disableCheckForFile: string = "shellcheck.disableCheckForFile";
   export const disableCheckForLine: string = "shellcheck.disableCheckForLine";
   export const openRuleDoc: string = "shellcheck.openRuleDoc";
   export const collectDiagnostics: string = "shellcheck.collectDiagnostics";
@@ -76,6 +77,10 @@ function lintDelay(settings: ShellCheckSettings): number {
     return 0;
   }
   return settings.runtime === "wasm" ? 750 : 250;
+}
+
+function lineEndingOf(document: vscode.TextDocument): string {
+  return document.eol === vscode.EndOfLine.CRLF ? "\r\n" : "\n";
 }
 
 /** A finished run: the text it linted, what it found and how it exited. */
@@ -196,6 +201,12 @@ export default class ShellCheckProvider
             "vscode.open",
             vscode.Uri.parse(url),
           );
+        },
+      ),
+      vscode.commands.registerCommand(
+        CommandIds.disableCheckForFile,
+        async (document: vscode.TextDocument, ruleId: string) => {
+          return await this.disableCheckForFile(document, ruleId);
         },
       ),
       vscode.commands.registerCommand(
@@ -564,6 +575,18 @@ export default class ShellCheckProvider
           arguments: [document, ruleId, diagnostic.range],
         };
         actions.push(action);
+
+        const fileTitle = `ShellCheck: ${vscode.l10n.t("Disable {0} for this file", ruleId)}`;
+        const fileAction = new vscode.CodeAction(
+          fileTitle,
+          vscode.CodeActionKind.QuickFix,
+        );
+        fileAction.command = {
+          title: fileTitle,
+          command: CommandIds.disableCheckForFile,
+          arguments: [document, ruleId],
+        };
+        actions.push(fileAction);
       }
     }
 
@@ -742,6 +765,35 @@ export default class ShellCheckProvider
     await vscode.window.showTextDocument(doc, { preview: true });
   }
 
+  private async disableCheckForFile(
+    textDocument: vscode.TextDocument,
+    ruleId: string,
+  ) {
+    if (!this.isAllowedTextDocument(textDocument)) {
+      return;
+    }
+
+    const firstLine = textDocument.lineAt(0);
+    const hasShebang = firstLine.text.startsWith("#!");
+    const position = hasShebang
+      ? firstLine.rangeIncludingLineBreak.end
+      : firstLine.range.start;
+    const lineEnding = lineEndingOf(textDocument);
+    // A document that is only a shebang has no line break to insert after.
+    const separator =
+      hasShebang && textDocument.lineCount === 1 ? lineEnding : "";
+
+    const textEdit = vscode.TextEdit.insert(
+      position,
+      `${separator}# shellcheck disable=${ruleId}${lineEnding}`,
+    );
+
+    const edit = new vscode.WorkspaceEdit();
+    edit.set(textDocument.uri, [textEdit]);
+
+    await vscode.workspace.applyEdit(edit);
+  }
+
   private async disableCheckForLine(
     textDocument: vscode.TextDocument,
     ruleId: string,
@@ -761,13 +813,13 @@ export default class ShellCheckProvider
         range.start.line,
         targetLine.firstNonWhitespaceCharacterIndex,
       ),
-      `# shellcheck disable=${ruleId}\n${indent}`,
+      `# shellcheck disable=${ruleId}${lineEndingOf(textDocument)}${indent}`,
     );
 
     const edit = new vscode.WorkspaceEdit();
     edit.set(textDocument.uri, [textEdit]);
 
-    vscode.workspace.applyEdit(edit);
+    await vscode.workspace.applyEdit(edit);
   }
 
   private async triggerLint(

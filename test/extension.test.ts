@@ -109,6 +109,36 @@ for (const runtime of RUNTIMES) {
       );
     });
 
+    test("the file disable quick fix silences the rule", async () => {
+      const document = await openDocument("#!/bin/bash\nx=1\n", "shellscript");
+      const diagnostics = await waitForDiagnostics(
+        document,
+        5000,
+        hasUnusedVariable,
+        { acceptCurrent: true },
+      );
+      const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>(
+        "vscode.executeCodeActionProvider",
+        document.uri,
+        diagnostics[0].range,
+      );
+      const command = actions.find((action) =>
+        action.title.endsWith("Disable SC2034 for this file"),
+      )?.command;
+      assert.ok(command, "The file disable quick fix should be offered");
+
+      await vscode.commands.executeCommand(
+        command.command,
+        ...(command.arguments ?? []),
+      );
+
+      assert.strictEqual(
+        document.getText(),
+        "#!/bin/bash\n# shellcheck disable=SC2034\nx=1\n",
+      );
+      await waitForNoDiagnostics(document);
+    });
+
     test("clears diagnostics when the document starts matching ignorePatterns", async () => {
       const document = await openDocument("#!/bin/bash\nx=1", "shellscript");
       await waitForDiagnostics(document, 5000, hasUnusedVariable, {
@@ -138,6 +168,77 @@ for (const runtime of RUNTIMES) {
     });
   });
 }
+
+suite("Disable directives", () => {
+  teardown(async () => {
+    await closeAllEditors();
+  });
+
+  async function useCrlf(document: vscode.TextDocument) {
+    const editor = await vscode.window.showTextDocument(document);
+    await editor.edit((builder) => {
+      builder.setEndOfLine(vscode.EndOfLine.CRLF);
+    });
+  }
+
+  const fileCases = [
+    {
+      name: "after the shebang",
+      content: "#!/bin/bash\nx=1\n",
+      expected: "#!/bin/bash\n# shellcheck disable=SC2034\nx=1\n",
+    },
+    {
+      name: "at the top when there is no shebang",
+      content: "x=1\n",
+      expected: "# shellcheck disable=SC2034\nx=1\n",
+    },
+    {
+      name: "on a new line when the shebang is the whole file",
+      content: "#!/bin/bash",
+      expected: "#!/bin/bash\n# shellcheck disable=SC2034\n",
+    },
+    {
+      name: "with CRLF when the file uses it",
+      content: "x=1\n",
+      crlf: true,
+      expected: "# shellcheck disable=SC2034\r\nx=1\r\n",
+    },
+  ];
+
+  for (const { name, content, crlf, expected } of fileCases) {
+    test(`disabling a rule for the file inserts the directive ${name}`, async () => {
+      const document = await openDocument(content, "shellscript");
+      if (crlf) {
+        await useCrlf(document);
+      }
+
+      await vscode.commands.executeCommand(
+        "shellcheck.disableCheckForFile",
+        document,
+        "SC2034",
+      );
+
+      assert.strictEqual(document.getText(), expected);
+    });
+  }
+
+  test("disabling a rule for a line inserts the directive with CRLF when the file uses it", async () => {
+    const document = await openDocument("  x=1\n", "shellscript");
+    await useCrlf(document);
+
+    await vscode.commands.executeCommand(
+      "shellcheck.disableCheckForLine",
+      document,
+      "SC2034",
+      new vscode.Range(0, 0, 0, 5),
+    );
+
+    assert.strictEqual(
+      document.getText(),
+      "  # shellcheck disable=SC2034\r\n  x=1\r\n",
+    );
+  });
+});
 
 suite("Shellcheck extension (wasm runtime, closed documents)", function () {
   // One lint at a time, and the first document is deliberately slow so that
