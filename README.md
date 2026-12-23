@@ -17,7 +17,7 @@ Lint shell scripts as you type with [ShellCheck], with quick fixes and nothing e
 
 ## Usage
 
-Open a shell script. ShellCheck checks it as you type, underlines each problem, and lists it in the Problems view. Hover a problem for its rule code and a link to the rule's documentation, or use the light bulb to apply a fix.
+Open a shell script. ShellCheck checks it as you type, underlines each problem, and lists it in the Problems view. Hover a problem for its rule code and a link to the rule's documentation, or use the light bulb to apply a fix or disable the rule for the current line or the whole file. The file-level directive is inserted after the shebang, if present.
 
 The ShellCheck icon on the right of the status bar opens a menu to lint the current document, change when ShellCheck runs, or turn it off for the workspace. The same actions are in the [Command Palette](https://code.visualstudio.com/docs/getstarted/userinterface#_command-palette):
 
