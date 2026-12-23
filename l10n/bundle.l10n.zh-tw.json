@@ -44,6 +44,7 @@
   "Open ShellCheck rule documentation": "開啟 ShellCheck 規則說明文件",
   "Show wiki for {0}": "顯示 {0} 的 wiki",
   "Disable {0} for this line": "針對此行停用 {0}",
+  "Disable {0} for this file": "針對此檔案停用 {0}",
   "Fix all auto-fixable issues": "修正所有可自動修正的問題",
   "ShellCheck: Fixing shell scripts in the workspace": "ShellCheck: 正在修正工作區中的 Shell 指令碼",
   "No shell scripts were found in the workspace.": "在工作區中找不到 Shell 指令碼。",
