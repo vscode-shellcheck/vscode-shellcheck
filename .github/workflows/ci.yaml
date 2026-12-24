@@ -20,17 +20,17 @@ jobs:
       macos-arm64: ${{ steps.pick.outputs.macos_arm64 }}
       macos-x64: ${{ steps.pick.outputs.macos_x64 }}
     steps:
-      # Route trusted same-repo runs to the local Tart scale sets when their
-      # heartbeat is fresh (<5m); fall back to macos-latest for fork PRs or
-      # when the host Mac is offline.
+      # Route trusted runs (same-repo branches/bots, or fork PRs from maintainers
+      # and Renovate) to the local Tart scale sets when their heartbeat is fresh
+      # (<5m); fall back to macos-latest for external fork PRs or offline host.
       - id: pick
         env:
           HEARTBEAT: ${{ vars.MACOS_RUNNER_HEARTBEAT }}
-          IS_TRUSTED_REPO: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+          IS_TRUSTED: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) || github.actor == 'renovate[bot]' }}
         run: |
           now=$(date +%s)
           hb="${HEARTBEAT:-0}"
-          if [[ "${IS_TRUSTED_REPO}" == "true" ]] && [[ "${hb}" =~ ^[0-9]+$ ]] && (( now - hb < 300 )); then
+          if [[ "${IS_TRUSTED}" == "true" ]] && [[ "${hb}" =~ ^[0-9]+$ ]] && (( now - hb < 300 )); then
             echo "macos_arm64=tart-macos-arm64" >> "$GITHUB_OUTPUT"
             echo "macos_x64=tart-macos-x64" >> "$GITHUB_OUTPUT"
           else
