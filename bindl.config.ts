@@ -1,4 +1,6 @@
-import { defineConfig, type BindlBinaryTest } from "bindl";
+// The extension imports `version`, so a runtime import of bindl would ship its
+// config loader and the TypeScript compiler in the desktop bundle.
+import type { BindlBinaryTest, BindlConfig } from "bindl";
 
 export const version = "0.12.0";
 const releaseUrl = `https://github.com/koalaman/shellcheck/releases/download/v${version}/shellcheck-v${version}`;
@@ -13,7 +15,7 @@ const windowsTest: BindlBinaryTest = {
   expectedOutputContains: `version: ${version}`,
 };
 
-export default defineConfig({
+export default {
   binaries: [
     {
       platform: "linux",
@@ -63,4 +65,4 @@ export default defineConfig({
       tests: [windowsTest],
     },
   ],
-});
+} satisfies BindlConfig;
