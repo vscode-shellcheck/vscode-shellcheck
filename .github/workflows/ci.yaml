@@ -14,14 +14,39 @@ permissions:
   contents: read # for checkout
 
 jobs:
+  pick-runner:
+    runs-on: ubuntu-latest
+    outputs:
+      macos-arm64: ${{ steps.pick.outputs.macos_arm64 }}
+      macos-x64: ${{ steps.pick.outputs.macos_x64 }}
+    steps:
+      # Route trusted runs (same-repo branches/bots, or fork PRs from maintainers
+      # and Renovate) to the local Tart scale sets when their heartbeat is fresh
+      # (<5m); fall back to macos-latest for external fork PRs or offline host.
+      - id: pick
+        env:
+          HEARTBEAT: ${{ vars.MACOS_RUNNER_HEARTBEAT }}
+          IS_TRUSTED: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) || github.actor == 'renovate[bot]' }}
+        run: |
+          now=$(date +%s)
+          hb="${HEARTBEAT:-0}"
+          if [[ "${IS_TRUSTED}" == "true" ]] && [[ "${hb}" =~ ^[0-9]+$ ]] && (( now - hb < 300 )); then
+            echo "macos_arm64=tart-macos-arm64" >> "$GITHUB_OUTPUT"
+            echo "macos_x64=tart-macos-x64" >> "$GITHUB_OUTPUT"
+          else
+            echo "macos_arm64=macos-latest" >> "$GITHUB_OUTPUT"
+            echo "macos_x64=macos-latest" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
+    needs: pick-runner
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         vscode-version: ["1.119.0", stable]
 
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && needs.pick-runner.outputs.macos-arm64 || matrix.os }}
 
     steps:
       - uses: actions/checkout@v7
@@ -75,6 +100,7 @@ jobs:
       - run: npm run test:web
 
   build:
+    needs: pick-runner
     strategy:
       fail-fast: false
       matrix:
@@ -109,7 +135,7 @@ jobs:
           - os: ubuntu-latest
             target: universal
 
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && (matrix.npm_config_arch == 'x64' && needs.pick-runner.outputs.macos-x64 || needs.pick-runner.outputs.macos-arm64) || matrix.os }}
 
     # Even though semantic-release will not publish anything, it still needs to
     # validate the GITHUB_TOKEN
