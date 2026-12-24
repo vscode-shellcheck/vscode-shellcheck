@@ -509,30 +509,39 @@ suite("Fix all in workspace run", () => {
   });
 
   test("a progress cancel clears every file already linted and changes nothing", async () => {
-    // Both workers are in their first lint when the second one starts, so
-    // cancelling there leaves exactly those two files linted.
+    // Explicit untitled paths keep the hidden files clear of the auto-numbered
+    // Untitled-N names that earlier suites may have shown and left as tabs.
     const shown = await openDocument(SCRIPT, "shellscript");
-    const first = await vscode.workspace.openTextDocument({
-      language: "shellscript",
-      content: SCRIPT,
-    });
-    const second = await vscode.workspace.openTextDocument({
-      language: "shellscript",
-      content: SCRIPT,
-    });
+    const first = await vscode.workspace.openTextDocument(
+      vscode.Uri.parse("untitled:/fix-all-cancel-first"),
+    );
+    const second = await vscode.workspace.openTextDocument(
+      vscode.Uri.parse("untitled:/fix-all-cancel-second"),
+    );
     const source = new vscode.CancellationTokenSource();
     const cleared: string[] = [];
     const applied: boolean[] = [];
     const messages: string[] = [];
-    let lints = 0;
+    let started = 0;
+    let releaseLints!: () => void;
+    const lintsReleased = new Promise<void>((resolve) => {
+      releaseLints = resolve;
+    });
+    let startedBoth!: () => void;
+    const bothStarted = new Promise<void>((resolve) => {
+      startedBoth = resolve;
+    });
 
-    await fixAllInWorkspace(
+    const run = fixAllInWorkspace(
       {
         lintFile: async (uri): Promise<FileLint> => {
-          lints++;
-          if (lints === 2) {
-            source.cancel();
+          // Hold the started lints until the test has cancelled, so which
+          // files are in flight does not depend on worker scheduling.
+          started++;
+          if (started === 2) {
+            startedBoth();
           }
+          await lintsReleased;
           return {
             kind: "linted",
             text: SCRIPT,
@@ -559,6 +568,11 @@ suite("Fix all in workspace run", () => {
         },
       },
     );
+
+    await bothStarted;
+    source.cancel();
+    releaseLints();
+    await run;
 
     assert.deepStrictEqual(
       cleared.sort(),
