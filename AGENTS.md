@@ -2,6 +2,8 @@
 
 Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before building, testing, or touching CI and releases: setup, test labels, and the project layout are there. Read [`l10n/README.md`](l10n/README.md) before adding or editing a translation.
 
+Read [`docs/domain/overview.md`](docs/domain/overview.md) for the terms and rules that hold across the code; it lists longer notes to read when they apply.
+
 ## Commits and PRs
 
 - semantic-release builds `CHANGELOG.md` from commit subjects (Conventional Commits, see `common.release.config.js`), so each subject is a specific, user-facing changelog sentence.
