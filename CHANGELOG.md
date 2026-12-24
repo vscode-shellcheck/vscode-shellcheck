@@ -1,3 +1,18 @@
+## [0.49.0](https://github.com/vscode-shellcheck/vscode-shellcheck/compare/v0.48.8...v0.49.0) (2026-12-24)
+
+### Features
+
+* add file-wide ShellCheck disable quick fix ([#2102](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2102)) ([43004d7](https://github.com/vscode-shellcheck/vscode-shellcheck/commit/43004d75408c0a2f8b18f340b2528d25b88c05cb))
+* fix all auto-fixable issues in the workspace after a confirmation ([#2090](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2090)) ([afa4828](https://github.com/vscode-shellcheck/vscode-shellcheck/commit/afa4828667a605f870d3c5b6832bdf097a4a8b86)), closes [#2097](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2097) [#2097](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2097) [#2093](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2093) [#2091](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2091) [#2093](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2093)
+
+### Bug Fixes
+
+* localize workspace Fix All in all eight supported languages ([2f381da](https://github.com/vscode-shellcheck/vscode-shellcheck/commit/2f381da071d798fb4e10021471847aaf0d70f83c))
+
+### Performance Improvements
+
+* shrink the desktop extension bundle by excluding the binary downloader and TypeScript compiler ([#2111](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2111)) ([81da303](https://github.com/vscode-shellcheck/vscode-shellcheck/commit/81da303f0c24679ccc5d8420408450b03f53dde4))
+
 ## [0.48.8](https://github.com/vscode-shellcheck/vscode-shellcheck/compare/v0.48.7...v0.48.8) (2026-12-20)
 
 ### Bug Fixes
