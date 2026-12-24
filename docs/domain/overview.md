@@ -16,9 +16,9 @@ A VS Code extension that runs [ShellCheck](https://github.com/koalaman/shellchec
 - Results match the ShellCheck command line with the same configuration. A different default, such as `external-sources`, is a request for ShellCheck itself.
 - Extension-only options are VS Code settings, not keys in `.shellcheckrc` or `.editorconfig`. Behavior ShellCheck itself could own, such as new fixes, is proposed to ShellCheck first.
 - The extension lints shell languages only. Other formats (workflow files, Jinja templates) belong to other extensions, which register through the API in `doc/API.md`.
-- The ShellCheck binary ships inside the `.vsix`; the extension never downloads one.
+- Each platform `.vsix` bundles that platform's ShellCheck binary. The universal `.vsix` has only the WebAssembly build, so the native runtime there falls back to `shellcheck` on `PATH`. The extension never downloads one.
 - An existing setting value keeps working. Replace a name by supporting both.
-- An edit is applied only to the text ShellCheck was given.
+- Design requirement: an edit applies only to the text ShellCheck was given. Not every code action guarantees this yet.
 
 ## More
 
