@@ -1,3 +1,9 @@
+## [0.49.1](https://github.com/vscode-shellcheck/vscode-shellcheck/compare/v0.49.0...v0.49.1) (2026-12-25)
+
+### Dependencies
+
+* **deps:** bump serialize-javascript from 7.1.2 to 7.1.6 ([#2115](https://github.com/vscode-shellcheck/vscode-shellcheck/issues/2115)) ([4517470](https://github.com/vscode-shellcheck/vscode-shellcheck/commit/45174706b4d81de4b1c0ae88588844ae3561de24))
+
 ## [0.49.0](https://github.com/vscode-shellcheck/vscode-shellcheck/compare/v0.48.8...v0.49.0) (2026-12-24)
 
 ### Features
