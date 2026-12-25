@@ -60,7 +60,7 @@ jobs:
       - name: Setup Mise, Node and NPM
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.17
+          version: 2026.12.18
       - run: npm ci
         env:
           BINDL_CURRENT_ONLY: "true"
@@ -96,7 +96,7 @@ jobs:
       - name: Setup Mise, Node and NPM
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.17
+          version: 2026.12.18
       - run: npm ci
       # The translations are keyed on these English sources.
       - run: npm run l10n:check
@@ -156,7 +156,7 @@ jobs:
       - name: Setup Mise, Node and NPM
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.17
+          version: 2026.12.18
       - if: matrix.target != 'universal'
         name: Install dependencies (with binaries)
         run: npm ci
@@ -208,7 +208,7 @@ jobs:
       - name: Setup Mise, Node and NPM
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.17
+          version: 2026.12.18
       - run: npm ci
         env:
           BINDL_SKIP: "true"
