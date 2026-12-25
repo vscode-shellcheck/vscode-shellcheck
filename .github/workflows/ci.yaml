@@ -20,17 +20,24 @@ jobs:
       macos-arm64: ${{ steps.pick.outputs.macos_arm64 }}
       macos-x64: ${{ steps.pick.outputs.macos_x64 }}
     steps:
-      # Route trusted runs (same-repo branches/bots, or fork PRs from maintainers
-      # and Renovate) to the local Tart scale sets when their heartbeat is fresh
-      # (<5m); fall back to macos-latest for external fork PRs or offline host.
+      # Route macOS jobs to the local Tart scale sets when their public heartbeat
+      # release is fresh (<5m); fall back to macos-latest when the host is offline.
+      # External fork PRs are gated by GitHub's "Require approval for all outside
+      # collaborators" setting before any workflow job starts, and read the public
+      # release via GITHUB_TOKEN since repository vars are withheld from fork PRs.
       - id: pick
         env:
-          HEARTBEAT: ${{ vars.MACOS_RUNNER_HEARTBEAT }}
-          IS_TRUSTED: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) || github.actor == 'renovate[bot]' }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           now=$(date +%s)
-          hb="${HEARTBEAT:-0}"
-          if [[ "${IS_TRUSTED}" == "true" ]] && [[ "${hb}" =~ ^[0-9]+$ ]] && (( now - hb < 300 )); then
+          hb=$(curl -fsSL \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/vscode-shellcheck/ci-macos-runner/releases/tags/heartbeat" \
+            | jq -r '.body // "0"' 2>/dev/null || echo 0)
+          hb=$(printf '%s' "$hb" | tr -d '[:space:]')
+          if [[ "${hb}" =~ ^[0-9]+$ ]] && (( now - hb < 300 )); then
             echo "macos_arm64=tart-macos-arm64" >> "$GITHUB_OUTPUT"
             echo "macos_x64=tart-macos-x64" >> "$GITHUB_OUTPUT"
           else
@@ -53,7 +60,7 @@ jobs:
       - name: Setup Mise, Node and NPM
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.16
+          version: 2026.12.18
       - run: npm ci
         env:
           BINDL_CURRENT_ONLY: "true"
@@ -89,7 +96,7 @@ jobs:
       - name: Setup Mise, Node and NPM
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.16
+          version: 2026.12.18
       - run: npm ci
       # The translations are keyed on these English sources.
       - run: npm run l10n:check
@@ -149,7 +156,7 @@ jobs:
       - name: Setup Mise, Node and NPM
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.16
+          version: 2026.12.18
       - if: matrix.target != 'universal'
         name: Install dependencies (with binaries)
         run: npm ci
@@ -201,7 +208,7 @@ jobs:
       - name: Setup Mise, Node and NPM
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.16
+          version: 2026.12.18
       - run: npm ci
         env:
           BINDL_SKIP: "true"
