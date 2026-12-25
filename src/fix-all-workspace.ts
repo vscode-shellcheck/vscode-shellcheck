@@ -117,7 +117,9 @@ const DEFAULT_STEPS: FixAllSteps = {
 /**
  * Lints every shell script in the workspace, asks how to apply the fixes it
  * found, and applies them as one edit that a single undo reverts. The files
- * stay unsaved.
+ * stay unsaved. No workspace-trust gate is needed: it lints workspace files
+ * the same way lint-on-open does, and changes files only after the user chooses
+ * Apply or Preview….
  */
 export async function fixAllInWorkspace(
   host: FixAllHost,

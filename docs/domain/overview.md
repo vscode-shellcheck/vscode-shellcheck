@@ -22,5 +22,7 @@ A VS Code extension that runs [ShellCheck](https://github.com/koalaman/shellchec
 
 ## More
 
+- `docs/domain/paths.md`: read it before changing path matching, glob patterns, or workspace-folder boundaries.
+- `docs/domain/web-and-wasm.md`: read it before changing a runtime, adding a dependency, or touching shared `src/` code.
+- `docs/domain/tests.md`: read it before writing or debugging tests.
 - `docs/domain/review-conventions.md`: read it before opening a PR or answering a review.
-- `docs/domain/web-and-wasm.md`: read it before changing a runtime, adding a dependency, or touching code both builds share.
