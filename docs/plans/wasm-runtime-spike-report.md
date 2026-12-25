@@ -1,5 +1,7 @@
 # shellcheck-on-wasm feasibility spike — results
 
+> Status: historical evidence (spike report, not current authority).
+
 Throwaway spike. All artifacts and scripts live in `/tmp/shellcheck-wasm-spike`.
 Everything below was measured on this machine; no numbers are estimated.
 

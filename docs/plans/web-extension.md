@@ -1,5 +1,7 @@
 # ShellCheck in VS Code for the Web (#478)
 
+> Status: implemented. See [`docs/domain/web-and-wasm.md`](../domain/web-and-wasm.md) for current behavior and later changes.
+
 Builds on [`wasm-runtime-workspace-fs.md`](./wasm-runtime-workspace-fs.md):
 the wasm runtime already reads every file through `workspace.fs` and the
 package's runner uses no `node:*` module. What is missing is a `browser`

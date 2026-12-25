@@ -1,5 +1,7 @@
 # WebAssembly runtime over `workspace.fs`
 
+> Status: implemented. See [`docs/domain/web-and-wasm.md`](../domain/web-and-wasm.md) for current behavior and later changes.
+
 Supersedes the filesystem, packaging and scheduling parts of
 [`wasm-runtime.md`](./wasm-runtime.md) (#1952). Everything that document
 settles about configuration, failure UX, parity testing and GPL aggregation
