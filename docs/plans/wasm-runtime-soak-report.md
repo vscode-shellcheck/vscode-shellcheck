@@ -1,5 +1,7 @@
 # node:wasi + preopens long-run soak — results
 
+> Status: historical evidence (soak report, not current authority).
+
 Question: is `node:wasi` with `preopens` safe for a long-lived VS Code
 extension host on **Node 24**? All runs: one compiled `WebAssembly.Module`
 reused, config exactly as specified (`args: [...,'-']`, `env:{PWD:'/proj/sub'}`,
