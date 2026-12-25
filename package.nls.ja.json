@@ -28,7 +28,7 @@
   "config.useWorkspaceRootAsCwd.markdownDescription": "`shellcheck` の起動時に、ワークスペースのルート ディレクトリを現在の作業ディレクトリとして使用するかどうかを制御します。使用しない場合は、チェック対象のファイルがあるディレクトリが使用されます。",
   "config.runTimeout.markdownDescription": "`shellcheck` の実行を停止するまでの秒数。`0` の場合は既定値の 30 秒を使用します。停止された実行では、ドキュメントの問題は以前のまま残ります。停止されるのは変更後に開始された実行のみです。実行がすでにハングしているドキュメントは、いったん閉じて再度開くと再びチェックされます。",
   "config.maxConcurrentRuns.markdownDescription": "同時に行う `shellcheck` の実行の最大数。`0` の場合はランタイムの既定値を使用します。`native` では無制限、`wasm` では 2 です。上限を超えたチェックは、実行中のチェックが完了するまで待機します。`wasm` の実行はそれぞれ専用の worker を使用し、100 MiB を超えるメモリを使うことがあります。",
-  "config.logLevel.description": "拡張機能がログを記録するトレース レベル。既定値は 'info' です。",
+  "config.logLevel.description": "拡張機能がログを記録するレベル。設定しない場合は、出力チャネルのログ レベル (既定値は 'info') に従います。",
   "config.disableVersionCheck.markdownDescription": "shellcheck バイナリのバージョン チェックを無効にするかどうかを制御します。このチェックは、古いバージョンが見つかった場合に更新を促します。チェックは `#shellcheck.runtime#` が `native` の場合にのみ実行されるため、VS Code for the Web では効果がありません。",
   "config.watchConfigFiles.workspace.markdownDescription": "ワークスペース内の `.shellcheckrc` または `shellcheckrc` が作成、変更、削除されたとき、および `#shellcheck.customArgs#` の `--rcfile` で渡されたワークスペース内のファイルが同様に変更されたときに、開いているドキュメントを再度チェックします。再度チェックされるのは変更されたファイルの影響を受け得るドキュメントのみで、`--norc` が渡されたドキュメントはチェックされません。",
   "config.watchConfigFiles.user.markdownDescription": "ワークスペース外の ShellCheck 構成ファイルが作成、変更、削除されたときに、開いているドキュメントを再度チェックします。対象は、ワークスペース フォルダーより上位のフォルダーにある `.shellcheckrc` または `shellcheckrc`、`~/.shellcheckrc` と `$XDG_CONFIG_HOME/shellcheckrc`（Windows では `%APPDATA%\\shellcheckrc`）、および `#shellcheck.customArgs#` の `--rcfile` で渡されたワークスペース外のファイルです。これらのファイルを読み取れる唯一のランタイムである `native` が `#shellcheck.runtime#` に設定されている場合にのみ使用されるため、VS Code for the Web では効果がありません。",
