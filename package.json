@@ -79,10 +79,6 @@
         "configuration": "./languages/shellcheckrc/language-configuration.json"
       },
       {
-        "id": "shellcheck-output",
-        "configuration": "./languages/shellcheck-output/language-configuration.json"
-      },
-      {
         "id": "bats",
         "extensions": [
           ".bats"
@@ -94,11 +90,6 @@
         "language": "shellcheckrc",
         "scopeName": "source.shellcheckrc",
         "path": "./languages/shellcheckrc/tmLanguage.json"
-      },
-      {
-        "language": "shellcheck-output",
-        "scopeName": "shellcheck-output",
-        "path": "./languages/shellcheck-output/tmLanguage.json"
       }
     ],
     "commands": [
@@ -439,6 +430,7 @@
     "release": "semantic-release"
   },
   "dependencies": {
+    "@awalsh128/winston-vscode": "^2.1.0",
     "@vscode-shellcheck/shellcheck-wasm": "0.4.0",
     "execa": "^10.2.1",
     "picomatch": "^4.0.7",

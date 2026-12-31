@@ -87,7 +87,7 @@ A WebAssembly build of ShellCheck is bundled for every platform as well; see [Ex
 | `shellcheck.runTimeout`                 | `0`                               | Seconds before a run is stopped; `0` for the default, 30.                                         |
 | `shellcheck.maxConcurrentRuns`          | `0`                               | Most runs at once; `0` for no limit on native and 2 on WebAssembly.                               |
 | `shellcheck.disableVersionCheck`        | `false`                           | Stops prompting to update an outdated `shellcheck` binary.                                        |
-| `shellcheck.logLevel`                   | `"info"`                          | Level of the extension's log.                                                                     |
+| `shellcheck.logLevel`                   | `"info"`                          | Level of the extension's log. Unset, it follows **Developer: Set Log Level...**.                  |
 
 The Settings editor shows the full default lists.
 
